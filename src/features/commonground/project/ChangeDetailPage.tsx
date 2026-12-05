@@ -90,7 +90,7 @@ export default function ChangeDetailPage({ changeId }: { changeId: string }) {
     <div className="space-y-4">
       <div>
         <p className="cg-mono text-xs text-cg-muted">change {shortId(change.id)} · rev {change.revision}</p>
-        <h1 className="text-2xl font-bold text-cg-navy">{change.title}</h1>
+        <h1 className="cg-h1">{change.title}</h1>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
           <Badge tone={CHANGE_STATUS[change.status].tone}>{CHANGE_STATUS[change.status].label}</Badge>
           <span className="cg-mono">{contract?.key}</span>

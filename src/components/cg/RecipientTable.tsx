@@ -59,7 +59,7 @@ function Row({ r, agents, tasks, actions, readOnly, busyId, setBusy }: {
           {r.reviewNote && <p className="text-cg-warning">수정 요청 사유: {r.reviewNote}</p>}
           <HandshakeCard r={r} readOnly={readOnly} busy={busyId === r.id} onResolve={(note) => run(() => actions.resolveHandshake(r, note))} />
           {r.latestReport && (
-            <div className="rounded-lg border border-cg-border bg-slate-50 p-3">
+            <div className="rounded-lg border border-cg-border bg-cg-sunken p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="font-semibold text-cg-navy">결과 보고 (에이전트의 주장)</p>
                 <Badge>{r.latestReport.resolution === "adapted" ? "반영함" : "해당 없음"}</Badge>

@@ -58,10 +58,10 @@ export const INTENT_TYPE_LABEL: Record<IntentType, string> = {
   REQUIREMENT: "요구사항",
 };
 
-export const DRIFT: Record<DriftState, { label: string; tone: "success" | "warning" | "neutral"; hint: string }> = {
+export const DRIFT: Record<DriftState, { label: string; tone: "success" | "warning" | "unknown"; hint: string }> = {
   SYNCED: { label: "SYNCED · 최신 확인", tone: "success", hint: "최신 승인 버전을 명시적으로 확인했습니다. 구현 완료를 뜻하지 않습니다." },
   STALE: { label: "STALE · 승인본 미확인", tone: "warning", hint: "이전 버전만 확인했고 최신 승인본은 아직 확인하지 않았습니다." },
-  UNKNOWN: { label: "UNKNOWN · 확인 기록 없음", tone: "neutral", hint: "어떤 버전도 명시적으로 확인하지 않았습니다. 조회 기록은 확인으로 보지 않습니다." },
+  UNKNOWN: { label: "UNKNOWN · 확인 기록 없음", tone: "unknown", hint: "어떤 버전도 명시적으로 확인하지 않았습니다. 조회 기록은 확인으로 보지 않습니다." },
 };
 
 export const SOURCE_LABEL: Record<ActivitySource, string> = {

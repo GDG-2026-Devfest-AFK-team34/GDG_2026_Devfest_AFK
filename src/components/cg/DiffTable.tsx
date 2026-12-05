@@ -18,9 +18,9 @@ export function DiffTable({ rows, reason }: { rows: DiffRow[]; reason?: string }
         </p>
       )}
       {/* 데스크톱 표 */}
-      <div className="hidden overflow-x-auto rounded-lg border border-cg-border md:block">
+      <div className="hidden overflow-x-auto rounded-lg border border-cg-navy/70 bg-white md:block">
         <table className="w-full text-left text-sm">
-          <thead className="bg-cg-navy text-xs text-white">
+          <thead className="border-b-2 border-cg-navy bg-cg-sunken text-xs text-cg-navy">
             <tr>
               <th className="px-3 py-2 font-semibold">경로</th>
               <th className="px-3 py-2 font-semibold">이전 값</th>
@@ -30,7 +30,7 @@ export function DiffTable({ rows, reason }: { rows: DiffRow[]; reason?: string }
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.path} className="border-t border-cg-border align-top">
+              <tr key={r.path} className="border-t border-cg-border align-top odd:bg-white even:bg-cg-bg/50">
                 <td className="cg-mono cg-wrap px-3 py-2 text-[13px] text-cg-navy">{r.path}</td>
                 <td className="cg-mono cg-wrap px-3 py-2 text-[13px]">{r.before ?? <span className="text-cg-muted">없음</span>}</td>
                 <td className="cg-mono cg-wrap px-3 py-2 text-[13px]">{r.after ?? <span className="text-cg-muted">없음</span>}</td>
