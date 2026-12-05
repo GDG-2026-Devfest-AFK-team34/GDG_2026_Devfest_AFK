@@ -57,7 +57,7 @@ export function HandshakeCard({ r, onResolve, busy, readOnly }: {
         </div>
       )}
       {al && hs.alignment && (
-        <div className="mt-3 rounded-lg border border-cg-border bg-cg-sunken p-2">
+        <div className="mt-3 rounded-lg border border-cg-border bg-slate-50 p-2">
           <p className="flex flex-wrap items-center gap-2 text-xs">
             <Badge tone={al.tone}>{al.label}</Badge>
             <span className="text-cg-muted">{hs.alignment.engine === "fixture-rule" ? "키워드 대조 · 의미 검증 전 (규칙 기반, 실제 AI 아님)" : `AI 참고 판단 · ${hs.alignment.engine}`} · 정확성 증명 아님</span>

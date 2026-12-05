@@ -54,7 +54,7 @@ export default function OverviewPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="cg-h1 flex flex-wrap items-center gap-2">프로젝트 개요
+        <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold text-cg-navy">프로젝트 개요
           <Badge tone={snapshot.project.approvalPolicy === "auto" ? "teal" : "neutral"}>{snapshot.project.approvalPolicy === "auto" ? "자동 진행 · 예외만 사람 확인" : "사람 승인"}</Badge></h1>
         <div className="mt-2 flex flex-wrap gap-2 text-sm">
           {snapshot.contracts.map((c) => {

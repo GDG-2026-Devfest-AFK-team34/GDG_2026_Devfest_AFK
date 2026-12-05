@@ -12,8 +12,8 @@ import type { ContractView, IntentBody, IntentImportance } from "../types";
 import { useProject } from "./ProjectContext";
 
 function Body({ body }: { body: IntentBody }) {
-  if (isRequirement(body)) return <p className="rounded-lg border border-cg-border bg-cg-sunken p-3 text-[15px] leading-relaxed">{body.statement}</p>;
-  return <pre className="max-h-80 overflow-auto rounded-lg border border-cg-border bg-cg-sunken p-3 text-[12.5px]">{JSON.stringify(body, null, 2)}</pre>;
+  if (isRequirement(body)) return <p className="rounded-lg border border-cg-border bg-slate-50 p-3 text-[15px] leading-relaxed">{body.statement}</p>;
+  return <pre className="max-h-80 overflow-auto rounded-lg border border-cg-border bg-slate-50 p-3 text-[12.5px]">{JSON.stringify(body, null, 2)}</pre>;
 }
 
 /** owner가 의도에 등록된 중요도를 지정한다. 규칙은 올리기만 하므로, 낮추는 것은 이 화면에서 사람만 한다 */
@@ -56,7 +56,7 @@ export default function ContractsPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="cg-h1">개발 의도와 버전</h1>
+        <h1 className="text-2xl font-bold text-cg-navy">개발 의도와 버전</h1>
         <p className="text-sm text-cg-muted">API 계약은 개발 의도의 한 종류입니다. 자연어 요구사항도 같은 방식으로 버전·변경·영향 분석·확인을 거칩니다.</p>
       </div>
       <div role="group" aria-label="의도 선택" className="flex flex-wrap gap-2">

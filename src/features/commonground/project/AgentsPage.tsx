@@ -10,7 +10,7 @@ export default function AgentsPage() {
   const openChange = snapshot.changes.find((c) => c.status === "approved");
   return (
     <div className="space-y-4">
-      <h1 className="cg-h1">등록된 에이전트</h1>
+      <h1 className="text-2xl font-bold text-cg-navy">등록된 에이전트</h1>
       <p className="text-sm text-cg-muted">에이전트 {snapshot.agents.length}개 · 작업 {snapshot.tasks.length}개 · 최근 활동은 응답·보고처럼 기록된 호출만 기준으로 합니다.</p>
       <div className="grid gap-3 md:grid-cols-2">
         {snapshot.agents.map((a) => {
