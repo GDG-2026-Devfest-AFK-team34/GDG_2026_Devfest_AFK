@@ -30,7 +30,7 @@ import {
   requireOwner,
   timingSafeEqualHex,
 } from "@/server/auth";
-import { enforceSnippetLimits } from "@/server/analysis";
+import { enforceSnippetLimits } from "@/server/analysis-prototype";
 import {
   appendAuditEvent,
   bootstrapDemoSession,
