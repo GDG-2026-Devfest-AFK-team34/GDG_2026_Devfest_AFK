@@ -1,22 +1,29 @@
 import { z } from "zod";
-import { ContractDocumentSchema, ContractReferenceSchema, SnippetInputSchema, digest, revision, uuid } from "./contracts";
-import type { AnalysisResult, AnalysisState, AuthContext, ChangeStatus, ContractDocument, RecipientStatus, TaskSnapshot } from "./contracts";
+import { ContractDocumentSchema, IntentContentSchema, ContractReferenceSchema, SnippetInputSchema, digest, revision, uuid } from "./contracts";
+import type { AnalysisResult, AnalysisState, AuthContext, ChangeStatus, IntentContent, IntentType, RecipientStatus, TaskSnapshot } from "./contracts";
 
 const reason = z.string().trim().min(1).max(4000);
 export const IdempotencyKeySchema = z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/);
 export const RevisionInputSchema = z.strictObject({ expectedRevision: revision });
-export const ProposeChangeSchema = z.strictObject({ contractId: uuid, baseVersionId: uuid, proposedBody: ContractDocumentSchema, reason });
-export const EditChangeSchema = RevisionInputSchema.extend({ proposedBody: ContractDocumentSchema, reason });
+export const ProposeChangeSchema = z.strictObject({ contractId: uuid, baseVersionId: uuid, proposedBody: IntentContentSchema, reason });
+export const EditChangeSchema = RevisionInputSchema.extend({ proposedBody: IntentContentSchema, reason });
 export const DecisionSchema = RevisionInputSchema.extend({ reason });
 export const ApproveChangeSchema = RevisionInputSchema.extend({ analysisId: uuid, recipientPlan: z.array(z.strictObject({ agentId: uuid, taskIds: z.array(uuid).min(1).max(12), required: z.boolean(), request: reason })).max(12), excludedFindings: z.array(z.strictObject({ taskId: uuid, reason })).max(12).default([]) });
-export const RespondSchema = RevisionInputSchema.extend({ action: z.enum(["acknowledge", "start", "block", "resume"]), reason: reason.optional() }).refine(x => x.action !== "block" || !!x.reason, "A block reason is required");
+export const HandshakeSchema = z.strictObject({ understoodIntent: reason, affectedTasks: z.array(uuid).max(12), plannedChanges: z.array(reason).max(12), concerns: z.array(reason).max(12), responseStatus: z.enum(["ACCEPTED", "NEEDS_CLARIFICATION", "OBJECTED"]) });
+export type SemanticHandshake = z.infer<typeof HandshakeSchema>;
+export type AlignmentStatus = "ALIGNED" | "POSSIBLE_MISUNDERSTANDING" | "INSUFFICIENT_EVIDENCE";
+export const RespondSchema = z.discriminatedUnion("action", [RevisionInputSchema.extend({ action: z.literal("acknowledge"), targetVersionId: uuid, handshake: HandshakeSchema }), RevisionInputSchema.extend({ action: z.literal("block"), reason }), RevisionInputSchema.extend({ action: z.enum(["start", "resume"]) })]);
+export const AcknowledgeIntentSchema = z.strictObject({ versionId: uuid });
+const intentIdentity=z.strictObject({key:z.string().regex(/^[a-z][a-z0-9_.-]{0,79}$/),title:z.string().trim().min(1).max(200)});
+export const CreateIntentSchema=z.discriminatedUnion("type",[intentIdentity.extend({type:z.literal("API_CONTRACT"),content:ContractDocumentSchema}),intentIdentity.extend({type:z.literal("REQUIREMENT"),content:z.string().trim().min(1).max(12000)})]).refine(v=>v.type!=="API_CONTRACT"||v.key===v.content.contractKey,"Intent key must match contractKey");
+export interface IntentDriftDTO { agentId: string; intentId: string; latestVersionId: string; latestVersion: number; acknowledgedVersionId: string | null; acknowledgedVersion: number | null; acknowledgedAt: string | null; status: "SYNCED" | "STALE" | "UNKNOWN" }
 export const ReportSchema = RevisionInputSchema.extend({ targetContractVersionId: uuid, resolution: z.enum(["adapted", "not_applicable"]), summary: reason, commitRef: z.string().trim().min(1).max(512).optional(), testCommand: reason.optional(), testOutputExcerpt: reason.optional(), changedPaths: z.array(z.string().min(1).max(512)).max(100), limitations: z.array(reason).max(12) });
 export const ConfirmSchema = RevisionInputSchema.extend({ reportHash: digest, note: reason.optional() });
 export const RequestChangesSchema = DecisionSchema.extend({ reportHash: digest });
 export const TaskSchema = z.strictObject({ ownerAgentId: uuid.optional(), title: z.string().trim().min(1).max(200), description: z.string().max(4000), referencesDeclared: z.boolean(), contractRefs: z.array(ContractReferenceSchema).max(24), snippets: z.array(SnippetInputSchema).max(4).refine(xs => new Set(xs.map(x => x.id)).size === xs.length) });
 export const PatchTaskSchema = TaskSchema.partial().extend({ expectedRevision: revision });
 export const RegisterAgentSchema = z.strictObject({ displayName: z.string().trim().min(1).max(120), program: z.string().trim().min(1).max(120), capabilities: z.array(z.string().max(120)).max(30).optional() });
-export const DemoSessionSchema = z.strictObject({ scenarioKey: z.enum(["user-name-to-full-name", "amount-unit"]).default("user-name-to-full-name") });
+export const DemoSessionSchema = z.strictObject({ scenarioKey: z.enum(["post-delete-policy", "user-name-to-full-name", "amount-unit"]).default("post-delete-policy") });
 export const ConnectSchema = z.strictObject({ token: z.string().min(32).max(512) });
 export const LimitSchema = z.coerce.number().int().min(1).max(100).default(50);
 export const CursorSchema = z.string().regex(/^(0|[1-9][0-9]{0,18})$/).refine(x => BigInt(x) <= BigInt("9223372036854775807")).default("0");
@@ -29,17 +36,17 @@ export type AnalyzeChangeInput = z.infer<typeof RevisionInputSchema>;
 export type ActivateChangeInput = AnalyzeChangeInput;
 export type ApproveChangeInput = z.input<typeof ApproveChangeSchema>;
 export type ReportInput = z.infer<typeof ReportSchema>;
-export interface ChangeDTO { id: string; projectId: string; contractId: string; proposerAgentId: string | null; baseVersionId: string; proposedBody: ContractDocument; reason: string; revision: number; proposalRevision: number; status: ChangeStatus; approvedVersionId: string | null; approvedAnalysisId: string | null; createdAt: string }
-export interface ContractVersionDTO { id: string; contractId: string; versionNo: number; parentVersionId: string | null; body: ContractDocument; bodyHash: string; createdAt: string }
-export interface ContractDTO { id: string; key: string; revision: number; activeVersionId: string; active: ContractVersionDTO; candidate: ContractVersionDTO | null; versions: ContractVersionDTO[] }
-export interface RecipientDTO { id: string; changeId: string; agentId: string; required: boolean; status: RecipientStatus; revision: number; taskIds: string[]; request: string; targetContractVersionId: string; report: Omit<ReportInput, "expectedRevision"> | null; reportHash: string | null; confirmedReportHash: string | null; reviewNote: string | null; confirmedBy: string | null; createdAt: string; acknowledgedAt: string | null; reportedAt: string | null; confirmedAt: string | null }
+export interface ChangeDTO { id: string; projectId: string; contractId: string; intentType: IntentType; proposedBy: string; proposerAgentId: string | null; baseVersionId: string; proposedBody: IntentContent; reason: string; revision: number; proposalRevision: number; status: ChangeStatus; approvedVersionId: string | null; approvedAnalysisId: string | null; createdAt: string }
+export interface ContractVersionDTO { id: string; contractId: string; versionNo: number; parentVersionId: string | null; body: IntentContent; bodyHash: string; authorId: string; createdAt: string }
+export interface ContractDTO { id: string; projectId: string; key: string; title: string; type: IntentType; revision: number; activeVersionId: string; active: ContractVersionDTO; candidate: ContractVersionDTO | null; versions: ContractVersionDTO[] }
+export interface RecipientDTO { id: string; changeId: string; agentId: string; required: boolean; status: RecipientStatus; revision: number; taskIds: string[]; request: string; targetContractVersionId: string; report: Omit<ReportInput, "expectedRevision"> | null; reportHash: string | null; confirmedReportHash: string | null; reviewNote: string | null; confirmedBy: string | null; createdAt: string; acknowledgedAt: string | null; reportedAt: string | null; confirmedAt: string | null; handshake: SemanticHandshake | null; handshakeAt: string | null; alignmentStatus: AlignmentStatus | null }
 export interface AnalysisDTO { id: string; changeId: string; state: AnalysisState; changeRevision: number; inputHash: string; proposalRevision: number; projectContextRevision: number; baseVersionId: string; model: string | null; result: AnalysisResult | null; errorCode: ErrorCode | null; startedAt: string; finishedAt: string | null }
 export interface ApprovalDTO { change: ChangeDTO; activeVersionId: string; candidate: ContractVersionDTO; recipients: RecipientDTO[] }
-export interface ChangeDetailDTO { change: ChangeDTO; analysis: AnalysisDTO | null; recipients: RecipientDTO[]; activeVersionId: string; activationBlockers: { code: ErrorCode; recipientId?: string }[] }
-export interface ContextDTO { projectId: string; name: string; demo: boolean; contextRevision: number; contracts: ContractDTO[]; tasks: TaskSnapshot[]; agents: AgentDTO[] }
+export interface ChangeDetailDTO { change: ChangeDTO; previousContent: IntentContent; analysis: AnalysisDTO | null; recipients: RecipientDTO[]; activeVersionId: string; activationBlockers: { code: ErrorCode; recipientId?: string }[] }
+export interface ContextDTO { projectId: string; name: string; demo: boolean; contextRevision: number; contracts: ContractDTO[]; tasks: TaskSnapshot[]; agents: AgentDTO[]; drift: IntentDriftDTO[] }
 export interface AgentDTO { id: string; displayName: string; program: string; lastSeenAt: string | null }
 export interface DemoSessionDTO { projectId: string; scenarioKey: z.infer<typeof DemoSessionSchema>["scenarioKey"]; context: ContextDTO; proposal: ProposeChangeInput }
-export interface InboxDTO { projectId: string; agentId: string; items: (RecipientDTO & { changeStatus: ChangeStatus })[] }
+export interface InboxDTO { projectId: string; agentId: string; items: (RecipientDTO & { changeStatus: ChangeStatus; intentType: IntentType; proposedBody: IntentContent; reason: string })[] }
 export interface EventsDTO { events: { eventSeq: string; eventType: string; actorId: string; entityType: string; entityId: string; payload: unknown; createdAt: string }[]; nextCursor: string; hasMore: boolean }
 export interface ChangeService {
   propose(ctx: AuthContext, input: ProposeChangeInput, key: string): Promise<ChangeDTO>;

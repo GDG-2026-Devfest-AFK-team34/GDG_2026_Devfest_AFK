@@ -20,6 +20,10 @@ function objectAt(depth: number): z.ZodType<ObjectNode> {
 }
 export const ContractDocumentSchema = z.strictObject({ contractKey: z.string().regex(/^[a-z][a-z0-9_.-]{0,79}$/), method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]), path: z.string().regex(/^\/(?!\/)[^?#\s]*$/).max(512), description: z.string().max(4000), responseSchema: objectAt(1) });
 export type ContractDocument = z.infer<typeof ContractDocumentSchema>;
+export const intentTypes = ["API_CONTRACT", "REQUIREMENT"] as const;
+export type IntentType = (typeof intentTypes)[number];
+export const IntentContentSchema = z.union([ContractDocumentSchema, z.string().trim().min(1).max(12000)]);
+export type IntentContent = z.infer<typeof IntentContentSchema>;
 export const ContractReferenceSchema = z.strictObject({ contractId: uuid, role: z.enum(["producer", "consumer"]), selectors: z.array(z.string().max(256)).max(50) });
 export type ContractReference = z.infer<typeof ContractReferenceSchema>;
 export const SnippetInputSchema = z.strictObject({ id: z.string().min(1).max(120), path: z.string().min(1).max(512), text: z.string().min(1).max(4000) });
@@ -30,7 +34,8 @@ export type EvidenceCitation = z.infer<typeof EvidenceCitationSchema>;
 export const ImpactFindingSchema = z.strictObject({ taskId: uuid, verdict: z.enum(impactVerdicts), severity: z.enum(["high", "medium", "low"]), reason: z.string().min(1).max(4000), evidence: z.array(EvidenceCitationSchema).max(16), suggestedActions: z.array(z.string().max(1000)).max(12), questions: z.array(z.string().max(1000)).max(12), derivedBy: z.enum(["rule", "ai", "hybrid"]) });
 export type ImpactFinding = z.infer<typeof ImpactFindingSchema>;
 export interface StructuralChange { path: string; kind: "added" | "removed" | "modified"; before?: unknown; after?: unknown }
-export interface AnalysisSnapshot { changeId: string; contractId: string; proposalRevision: number; projectContextRevision: number; baseVersionId: string; proposedBodyHash: string; taskRevisions: { taskId: string; revision: number }[]; analyzedTaskIds: string[]; repositoryScanned: false; baseContract: ContractDocument; proposedContract: ContractDocument; reason: string; registeredTasks: TaskSnapshot[] }
+interface SnapshotCommon { changeId: string; contractId: string; proposalRevision: number; projectContextRevision: number; baseVersionId: string; proposedBodyHash: string; taskRevisions: { taskId: string; revision: number }[]; analyzedTaskIds: string[]; repositoryScanned: false; reason: string; registeredTasks: TaskSnapshot[] }
+export type AnalysisSnapshot = SnapshotCommon & ({ intentType: "API_CONTRACT"; baseContract: ContractDocument; proposedContract: ContractDocument } | { intentType: "REQUIREMENT"; baseContract: string; proposedContract: string });
 export interface AnalysisResult { summary: string; findings: ImpactFinding[]; structuralChanges: StructuralChange[]; coverage: { registeredTaskCount: number; analyzedTaskCount: number; missingInputTaskIds: string[]; repositoryScanned: false } }
 export type ImpactAnalyzer = (snapshot: AnalysisSnapshot, signal: AbortSignal) => Promise<{ model: string; result: AnalysisResult }>;
 export type AuthContext = { projectId: string; actorId: string; demo: boolean } & ({ role: "owner"; actorKind: "human"; agentId: null } | { role: "agent"; actorKind: "agent"; agentId: string });

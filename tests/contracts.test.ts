@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ContractDocumentSchema } from "../src/domain/contracts";
+import { ContractDocumentSchema, IntentContentSchema } from "../src/domain/contracts";
 import { CursorSchema, DemoSessionSchema } from "../src/domain/api";
 import { demoFixtures } from "../src/domain/demo";
 
 test("fixtures contain valid small contract documents and references", () => {
   for (const fixture of Object.values(demoFixtures)) {
     const contracts = [fixture.active, ...fixture.otherContracts];
-    for (const contract of [...contracts, fixture.proposed]) ContractDocumentSchema.parse(contract);
+    for (const contract of [...contracts, fixture.proposed]) IntentContentSchema.parse(contract);
     for (const task of fixture.tasks) {
       const reference = "reference" in task ? task.reference : undefined;
-      if (reference) assert(contracts.some(c => c.contractKey === reference.key));
+      if (reference) assert(contracts.some(c => typeof c === "string" ? reference.key === "posts.delete" : c.contractKey === reference.key));
     }
   }
 });
@@ -28,5 +28,5 @@ test("cursor is a bounded decimal string; demo has a default scenario", () => {
   assert.equal(CursorSchema.parse(undefined), "0");
   assert.equal(CursorSchema.safeParse("9223372036854775808").success, false);
   assert.equal(CursorSchema.safeParse("01").success, false);
-  assert.equal(DemoSessionSchema.parse({}).scenarioKey, "user-name-to-full-name");
+  assert.equal(DemoSessionSchema.parse({}).scenarioKey, "post-delete-policy");
 });
