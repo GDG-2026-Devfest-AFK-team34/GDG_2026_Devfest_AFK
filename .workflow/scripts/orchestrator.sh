@@ -51,7 +51,7 @@ run_integration_gate() {
 
   if [ -f "$MAIN_REPO/tests/e2e-smoke.mjs" ]; then
     echo "[$(date +%H:%M:%S)] [orchestrator] 🧪 Gate 3/3: Playwright E2E Smoke"
-    PORT=3099 npm run start > /tmp/orch-next-server.log 2>&1 &
+    setsid env PORT=3099 npm run start > /tmp/orch-next-server.log 2>&1 &
     local srv_pid=$!
     local ready=0
     for _ in $(seq 1 30); do
@@ -59,7 +59,7 @@ run_integration_gate() {
       sleep 1
     done
     if [ "$ready" -ne 1 ]; then
-      kill "$srv_pid" 2>/dev/null || true
+      kill -- -"$srv_pid" 2>/dev/null || kill "$srv_pid" 2>/dev/null || true
       echo "Production server failed on 3099" >> "$out_file"
       tail -n 30 /tmp/orch-next-server.log >> "$out_file"
       tail -n 60 "$out_file"
@@ -67,7 +67,7 @@ run_integration_gate() {
     fi
     local pw_rc=0
     NODE_PATH=/media/pj/ssd-linux/tools/teardown-deps/node_modules BASE_URL=http://127.0.0.1:3099 node "$MAIN_REPO/tests/e2e-smoke.mjs" >> "$out_file" 2>&1 || pw_rc=$?
-    kill "$srv_pid" 2>/dev/null || true
+    kill -- -"$srv_pid" 2>/dev/null || kill "$srv_pid" 2>/dev/null || true
     wait "$srv_pid" 2>/dev/null || true
     if [ "$pw_rc" -ne 0 ]; then
       tail -n 60 "$out_file"
