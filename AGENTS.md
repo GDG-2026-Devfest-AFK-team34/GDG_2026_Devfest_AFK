@@ -1,26 +1,22 @@
-# AGENTS.md — CommonGround (Team 34 / 2026 DevFest AFK)
+# AGENTS.md — CommonGround (Team 34 / 2026 DevFest AFK · SDD)
 
-## Project Identity
-- **Name**: CommonGround — *"Git synchronizes code. CommonGround synchronizes intent."*
-- **Event**: 2026 DevFest: AFK - Away From Keyboard (Team 34)
-- **Deadline**: 17:30 KST submission (external deployed URL required — NO `localhost`!)
+## 1. Identity & Judging Formula
+- **Product**: CommonGround — *"Git synchronizes code. CommonGround synchronizes intent."*
+- **Scoring**: `(A. Works via Playwright + B. User Scalability + C. Productivity Impact) × D. Topic Fit (1–10)`
+- **Rubric**: `https://web-three-steel-62.vercel.app/rubric`
+- **Deployment**: External public URL (Vercel) required — **NO `localhost`**, **NO login gate**.
 
-## Hackathon Judging & UX Rules (CRITICAL)
-1. **Playwright Automated Evaluation**: AI judges (Entrepreneur, Engineer, Investor personas) visit the deployed Vercel URL directly and click through the UI.
-   - **No login walls** or mandatory API key input prompts.
-   - Every core flow must work **out-of-the-box** with 1-click sample presets AND custom user input.
-2. **Scoring Formula**: `(A + B + C) × D`
-   - `A`: Works as intended (zero runtime/console errors, real interactive state transitions)
-   - `B`: User scalability (works for multi-person dev teams AND 1–2 person solo builders / PMs)
-   - `C`: Productivity impact (visible metrics: caught breaking changes, reduced coordination messages, time saved)
-   - `D`: Topic fit (1–10 multiplier for productivity improvement)
-3. **Graceful AI Fallback**:
-   - If `GEMINI_API_KEY` is configured on the server, use Gemini Structured Output for semantic impact reasoning.
-   - If `GEMINI_API_KEY` is NOT set, **never error out** — fall back seamlessly to the deterministic TypeScript AST/JSON/keyword hybrid Impact Engine.
+## 2. SDD Invariants (MUST NEVER VIOLATE)
+1. **Single Service Layer (`INV-01`)**: REST (`/api/v1`) and MCP (`/api/mcp`) call the same service functions; MCP never HTTP-calls its own REST routes.
+2. **Approval ≠ Activation (`INV-03`)**: Approving a change creates an immutable candidate version + inbox rows while keeping `active_version_id` unchanged until activation gates pass.
+3. **Reported ≠ Confirmed (`INV-04`)**: Agent `report_completion` is `reported`; `confirmed` requires owner verification of exact `report_hash` (invalidated if report changes).
+4. **Read ≠ Acknowledge (`INV-05`)**: `GET /inbox` / `get_inbox` is pure read — never mutates status or creates audit events.
+5. **No Fake Success or Calibrated-% Claims (`INV-06`, `INV-07`)**: Never hide AI failure behind fake success; never display uncalibrated LLM confidence `%` or claim "all agents safe" / "100% compatible". Distinguish `unknown` (missing evidence) from `no_evidence` (scoped).
+6. **Evidence Verification (`INV-08`)**: AI findings must cover all `analyzedTaskIds` once each and verify every `sourceId`/`quote`/`lineStart..lineEnd`/`sourceHash` against source snippets.
+7. **Server Auth Context (`INV-09`)**: Never trust client-supplied `projectId`/`agentId`/`role`; never expose owner-only actions (`approve`/`reject`/`cancel`/`confirm`/`request-changes`/`activate`) as agent MCP tools.
+8. **Honest Reporting (`INV-12`)**: Distinguish file creation vs execution, simulation vs real MCP connection, and never fabricate unmeasured productivity numbers.
 
-## Engineering Guardrails
-- Stack: Next.js (App Router), TypeScript, Tailwind CSS, `lucide-react`.
-- Persistence: Client state + `localStorage` + clean in-memory/API simulation so zero external DB setup is required for deployment.
-- Always run before finishing any task:
-  - `npm run typecheck`
-  - `npm run build`
+## 3. Multi-Agent Ownership & Model/Effort Routing
+- **Worktrees (`pj-x99-pr9`)**: `main` (Orchestrator) · `agent/engine` (`src/{types,data,lib,app/api,domain,server}/`) · `agent/ui` (`src/{components,features,app/{page,layout,globals,demo}}`) · `agent/qa` (`tests/`, `docs/`, `fixtures/`).
+- **Adaptive Sub-Agent Routing (`.workflow/scripts/select-model.py`)**: Assign model & effort by role and difficulty (`easy`→`haiku/low`, `medium`→`sonnet/medium`, `hard`→`opus/high`, `critical`→`opus/xhigh`, auto-escalating on retry).
+- **Mandatory Pre-Done Gate**: Always run `npm run typecheck && npm run build` (and Playwright E2E for `qa`/integration). Never claim done without fresh command output.

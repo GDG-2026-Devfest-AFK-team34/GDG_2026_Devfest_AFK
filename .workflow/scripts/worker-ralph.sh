@@ -80,7 +80,7 @@ run_verify() {
     if [ -f "$WT_DIR/tests/e2e-smoke.mjs" ]; then
       node --check "$WT_DIR/tests/e2e-smoke.mjs" >> "$out_file" 2>&1 || { tail -n 60 "$out_file"; return 1; }
       npm run build >> "$out_file" 2>&1 || { tail -n 60 "$out_file"; return 1; }
-      PORT=3098 npm run start > /tmp/qa-next-server.log 2>&1 &
+      setsid env PORT=3098 npm run start > /tmp/qa-next-server.log 2>&1 &
       local srv_pid=$!
       local ready=0
       for _ in $(seq 1 30); do
@@ -88,7 +88,7 @@ run_verify() {
         sleep 1
       done
       if [ "$ready" -ne 1 ]; then
-        kill "$srv_pid" 2>/dev/null || true
+        kill -- -"$srv_pid" 2>/dev/null || kill "$srv_pid" 2>/dev/null || true
         echo "QA Next.js server failed to start on 3098:" >> "$out_file"
         tail -n 30 /tmp/qa-next-server.log >> "$out_file"
         tail -n 60 "$out_file"
@@ -96,7 +96,7 @@ run_verify() {
       fi
       local pw_rc=0
       NODE_PATH=/media/pj/ssd-linux/tools/teardown-deps/node_modules BASE_URL=http://127.0.0.1:3098 node "$WT_DIR/tests/e2e-smoke.mjs" >> "$out_file" 2>&1 || pw_rc=$?
-      kill "$srv_pid" 2>/dev/null || true
+      kill -- -"$srv_pid" 2>/dev/null || kill "$srv_pid" 2>/dev/null || true
       wait "$srv_pid" 2>/dev/null || true
       if [ "$pw_rc" -ne 0 ]; then
         tail -n 60 "$out_file"

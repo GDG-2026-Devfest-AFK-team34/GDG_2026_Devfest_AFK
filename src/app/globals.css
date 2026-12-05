@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -12,17 +13,82 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+}
+
+/* Impact graph: animated flow along impacted edges */
+.cg-edge-flow {
+  stroke-dasharray: 7 6;
+  animation: cg-dash 0.9s linear infinite;
+}
+
+@keyframes cg-dash {
+  to {
+    stroke-dashoffset: -13;
+  }
+}
+
+.cg-node-pulse {
+  stroke-width: 2;
+  animation: cg-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes cg-pulse {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.cg-hub-ring {
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cg-ring 2.4s ease-out infinite;
+}
+
+@keyframes cg-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  to {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+
+[role="button"]:focus-visible > rect:not(.cg-node-pulse) {
+  stroke: #0f172a;
+  stroke-width: 2.5;
+}
+
+.cg-progress-indeterminate {
+  animation: cg-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes cg-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cg-edge-flow,
+  .cg-node-pulse,
+  .cg-hub-ring,
+  .cg-progress-indeterminate {
+    animation: none;
+  }
 }
 
 /* CommonGround 디자인 토큰 (docs/design.md 5장) */
