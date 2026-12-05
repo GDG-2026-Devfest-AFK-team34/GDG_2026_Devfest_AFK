@@ -1,0 +1,79 @@
+{
+  "version": "2.0",
+  "project": "CommonGround (Team 34 / 2026 DevFest AFK)",
+  "main_repo": "/home/pj/dev/GDG_2026_Devfest_AFK",
+  "runtime_dir": "/home/pj/dev/GDG_2026_Devfest_AFK/.workflow-runtime",
+  "claude_cooldown_seconds": 600,
+  "context_budget": {
+    "autocompact": "100k",
+    "max_handoff_lines": 25,
+    "max_error_tail_lines": 45,
+    "max_context_map_lines": 85
+  },
+  "limit_patterns": [
+    "rate[_ -]?limit",
+    "usage[_ -]?limit",
+    "hit your limit",
+    "limit reached",
+    "quota",
+    "too many requests",
+    "overloaded",
+    "credit balance",
+    "429"
+  ],
+  "difficulty_profiles": {
+    "easy": {
+      "claude": { "model": "haiku", "effort": "low" },
+      "agy":    { "model": "gemini-4-carbon-low", "effort": "low" }
+    },
+    "medium": {
+      "claude": { "model": "sonnet", "effort": "medium" },
+      "agy":    { "model": "gemini-4-carbon-high", "effort": "medium" }
+    },
+    "hard": {
+      "claude": { "model": "opus", "effort": "high" },
+      "agy":    { "model": "gemini-4-neon-high", "effort": "high" }
+    },
+    "critical": {
+      "claude": { "model": "opus", "effort": "xhigh" },
+      "agy":    { "model": "gemini-4-neon-xhigh", "effort": "xhigh" }
+    }
+  },
+  "roles": {
+    "engine": {
+      "worktree": "/home/pj/dev/GDG_2026_Devfest_AFK-wt-engine",
+      "branch": "agent/engine",
+      "default_provider": "claude",
+      "default_difficulty": "hard",
+      "owned_regex": "^(src/domain/|src/server/|src/types/|src/data/|src/lib/|src/app/api/|supabase/)"
+    },
+    "ui": {
+      "worktree": "/home/pj/dev/GDG_2026_Devfest_AFK-wt-ui",
+      "branch": "agent/ui",
+      "default_provider": "claude",
+      "default_difficulty": "medium",
+      "owned_regex": "^(src/components/|src/features/|src/app/(page|layout|globals)\\.(tsx|ts|css)$|src/app/(demo|connect|projects)/)"
+    },
+    "qa": {
+      "worktree": "/home/pj/dev/GDG_2026_Devfest_AFK-wt-qa",
+      "branch": "agent/qa",
+      "default_provider": "claude",
+      "default_difficulty": "medium",
+      "owned_regex": "^(fixtures/|tests/|docs/)"
+    },
+    "backup-agy": {
+      "worktree": "/home/pj/dev/GDG_2026_Devfest_AFK-wt-backup",
+      "branch": "agent/backup-agy",
+      "default_provider": "agy",
+      "default_difficulty": "hard",
+      "owned_regex": "^(docs/|tests/|fixtures/|src/)"
+    },
+    "orchestrator": {
+      "worktree": "/home/pj/dev/GDG_2026_Devfest_AFK",
+      "branch": "main",
+      "default_provider": "claude",
+      "default_difficulty": "hard",
+      "owned_regex": ".*"
+    }
+  }
+}

@@ -1,10 +1,5 @@
-import type {
-  Agent,
-  Contract,
-  ScenarioPreset,
-  SharedDecision,
-  Task,
-} from "@/types/commonground";
+import type { Agent, Contract, ScenarioPreset, SharedDecision, Task } from "@/types/commonground";
+import { EXTRA_SCENARIO_PRESETS } from "./presets";
 
 export const INITIAL_AGENTS: Agent[] = [
   {
@@ -174,6 +169,8 @@ export const SCENARIO_PRESETS: ScenarioPreset[] = [
     category: "api_contract",
     rationale: "이름 필드의 의미를 명확히 하여 닉네임/성명 혼용 버그를 방지한다.",
     targetContractId: "contract-user-api",
+    audience: "dev-team",
+    description: "API 응답 필드 rename이 계약 소비자(Frontend·Testing)에게 Breaking으로 전파되는 대표 시나리오",
     beforeSpec: JSON.stringify(
       {
         id: "550e8400-e29b-41d4-a716-446655440000",
@@ -193,13 +190,15 @@ export const SCENARIO_PRESETS: ScenarioPreset[] = [
   },
   {
     id: "preset-solo-pricing",
-    badge: "1인/소팀 빌더 · 정책 변경",
-    title: "Pro 요금제 권한 및 DB 구독 tier 분리",
+    badge: "1–2인 빌더 · 요금제·권한 정책",
+    title: "Free → Pro 요금제 권한 분리 (plan_tier 컬럼 + RBAC)",
     authorAgentId: "agent-be",
     category: "product_policy",
     rationale: "무료 사용자와 Pro 유료 사용자 기능을 분리해 수익화·권한 제어를 적용한다.",
     beforeSpec: "모든 로그인 사용자에게 전체 AI 분석 기능 무제한 제공",
     afterSpec: "plan_tier(free/pro) DB 컬럼 추가, Auth RBAC 권한 검사 및 UI Pro 배너 분기, E2E 권한 테스트 추가",
+    audience: "solo-builder",
+    description: "1–2인 빌더가 Free→Pro 수익화를 도입할 때 DB·Auth·UI·테스트에 필요한 수정을 한 번에 체크리스트로 받습니다.",
   },
   {
     id: "preset-auth-migration",
@@ -210,5 +209,8 @@ export const SCENARIO_PRESETS: ScenarioPreset[] = [
     rationale: "보안 강화를 위해 액세스 토큰 유효기간을 15분으로 단축하고 리프레시 흐름을 추가한다.",
     beforeSpec: "단일 JWT 토큰 (7일 만료, 갱신 엔드포인트 없음)",
     afterSpec: "15분 액세스 JWT + 리프레시 토큰 검증, Frontend 자동 재요청 및 E2E 세션 테스트 필요",
+    audience: "dev-team",
+    description: "보안 정책 변경이 프론트 재요청 로직과 E2E 세션 테스트까지 전파되는지 보여줍니다.",
   },
+  ...EXTRA_SCENARIO_PRESETS,
 ];
