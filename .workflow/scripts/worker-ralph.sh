@@ -112,7 +112,7 @@ run_verify() {
 }
 
 echo -e "\033[1m==========================================================\033[0m"
-echo -e "\033[1m  CommonGround Ralph Worker :: ${ROLE} (Opus / bypassPermissions)\033[0m"
+echo -e "\033[1m  CommonGround Ralph Worker :: ${ROLE} (Role/Difficulty Adaptive)\033[0m"
 echo -e "  Worktree : ${WT_DIR}"
 echo -e "  Queue    : ${QUEUE_DIR}"
 echo -e "\033[1m==========================================================\033[0m"
@@ -152,8 +152,9 @@ while true; do
   SUCCEEDED=0
 
   for ATTEMPT in $(seq 1 "$MAX_RETRIES"); do
-    write_status "running" "$TASK_NAME" "$ATTEMPT" "Ralph attempt $ATTEMPT/$MAX_RETRIES"
-    echo "[$(date +%H:%M:%S)] [$ROLE] 🔁 Ralph Attempt ${ATTEMPT}/${MAX_RETRIES} (fresh context)"
+    read -r SEL_MODEL SEL_EFFORT SEL_DIFF < <(python3 "$MAIN_REPO/.workflow/scripts/select-model.py" "$ROLE" "$NEXT_TASK" "$ATTEMPT")
+    write_status "running" "$TASK_NAME" "$ATTEMPT" "Ralph ${ATTEMPT}/${MAX_RETRIES} (${SEL_MODEL}/${SEL_EFFORT}, diff=${SEL_DIFF})"
+    echo "[$(date +%H:%M:%S)] [$ROLE] 🔁 Ralph Attempt ${ATTEMPT}/${MAX_RETRIES} | diff=${SEL_DIFF} | model=${SEL_MODEL} | effort=${SEL_EFFORT}"
 
     PROMPT="Execute this scoped task inside your worktree (${WT_DIR}). Follow your role ownership strictly.
 
@@ -176,7 +177,8 @@ ${LAST_ERR}
     fi
 
     claude -p \
-      --model opus \
+      --model "$SEL_MODEL" \
+      --effort "$SEL_EFFORT" \
       --permission-mode bypassPermissions \
       --no-session-persistence \
       --output-format stream-json \
@@ -190,7 +192,7 @@ ${LAST_ERR}
 
     echo "[$(date +%H:%M:%S)] [$ROLE] 🧪 Running verification gate..."
     if VERIFY_OUT="$(run_verify 2>&1)"; then
-      echo "[$(date +%H:%M:%S)] [$ROLE] ✅ Verification PASSED on attempt ${ATTEMPT}!"
+      echo "[$(date +%H:%M:%S)] [$ROLE] ✅ Verification PASSED on attempt ${ATTEMPT} (${SEL_MODEL}/${SEL_EFFORT})!"
       SUCCEEDED=1
       break
     else

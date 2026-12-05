@@ -29,7 +29,7 @@ print_dashboard() {
 import json, sys
 d = json.load(open(sys.argv[1]))
 q, dn, fl = sys.argv[2], sys.argv[3], sys.argv[4]
-print(f"  [{d['role']:6s}] state={d['state']:7s} | commit={d['commit']} | Q:{q} D:{dn} F:{fl} | {d['task']} ({d['note'][:50]})")
+print(f"  [{d['role']:6s}] state={d['state']:7s} | commit={d['commit']} | Q:{q} D:{dn} F:{fl} | {d['task']} ({d['note'][:55]})")
 __PY__
     else
       echo "  [$r] initializing..."
@@ -82,9 +82,13 @@ run_integration_gate() {
 repair_integration() {
   local err_msg="$1"
   for attempt in $(seq 1 "$MAX_FIX_RETRIES"); do
-    echo "[$(date +%H:%M:%S)] [orchestrator] 🛠️ Auto-repair attempt ${attempt}/${MAX_FIX_RETRIES} via claude -p (opus)"
+    local fix_model="sonnet" fix_effort="high"
+    if [ "$attempt" -eq 2 ]; then fix_model="opus"; fix_effort="high"; fi
+    if [ "$attempt" -ge 3 ]; then fix_model="opus"; fix_effort="xhigh"; fi
+    echo "[$(date +%H:%M:%S)] [orchestrator] 🛠️ Auto-repair ${attempt}/${MAX_FIX_RETRIES} (model=${fix_model}, effort=${fix_effort})"
     claude -p \
-      --model opus \
+      --model "$fix_model" \
+      --effort "$fix_effort" \
       --permission-mode bypassPermissions \
       --no-session-persistence \
       --output-format stream-json \
@@ -115,7 +119,7 @@ ${err_msg}
 
 echo -e "\033[1;32mStarting CommonGround Agent Orchestrator (pj-x99-pr9)\033[0m"
 echo "Auto-merge + Gate (typecheck + build + Playwright) + Auto git push origin main"
-echo "Enqueue helper: .workflow/scripts/enqueue.sh <engine|ui|qa> <slug> \"<task>\""
+echo "Enqueue helper: .workflow/scripts/enqueue.sh <engine|ui|qa> <slug> <prompt|file> [easy|medium|hard|critical]"
 
 TICK=0
 while true; do
@@ -138,7 +142,7 @@ while true; do
     echo "[$(date +%H:%M:%S)] [orchestrator] 🔀 Merging verified branch ${branch} into main..."
     cd "$MAIN_REPO"
     if ! git merge --no-ff "$branch" -m "merge(${role}): integrate verified ${branch} work" 2>&1; then
-      echo "[$(date +%H:%M:%S)] [orchestrator] ⚠️ Merge conflict on ${branch} — invoking Claude Opus conflict resolver..."
+      echo "[$(date +%H:%M:%S)] [orchestrator] ⚠️ Merge conflict on ${branch} — invoking adaptive conflict resolver..."
       CONFLICT_FILES="$(git diff --name-only --diff-filter=U)"
       if ! repair_integration "Git merge conflict while merging ${branch}: ${CONFLICT_FILES}"; then
         echo "[$(date +%H:%M:%S)] [orchestrator] 🚨 Conflict resolution failed; aborting merge for ${branch}"

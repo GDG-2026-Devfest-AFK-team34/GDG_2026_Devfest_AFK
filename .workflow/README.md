@@ -17,3 +17,15 @@
 ```bash
 .workflow/scripts/enqueue.sh engine 02-vector-scoring "Add cosine similarity scoring..."
 ```
+
+## Role × Difficulty Model & Effort Routing (`select-model.py`)
+Every queued task automatically selects `--model` and `--effort` by role + difficulty (or explicit YAML frontmatter `difficulty` / `model` / `effort`), and escalates on Ralph retries:
+- `easy` (scout, docs, copy tweaks) → `haiku` / `low`
+- `medium` (default `ui`, `qa`, standard CRUD/tests) → `sonnet` / `medium` (escalates `sonnet/high` → `opus/high`)
+- `hard` (default `engine`, core architecture, complex graph/AI) → `opus` / `high` (escalates → `opus/xhigh`)
+- `critical` (hard conflict / repeated failure) → `opus` / `xhigh`
+
+```bash
+.workflow/scripts/enqueue.sh ui 02-tooltip-copy "Polish Korean badge labels" easy
+.workflow/scripts/enqueue.sh engine 02-gemini-schema "Add structured output retry" hard
+```
