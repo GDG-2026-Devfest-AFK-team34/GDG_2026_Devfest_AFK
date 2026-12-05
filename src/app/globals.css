@@ -5,8 +5,8 @@
  * 색은 신호로만 쓰고, 같은 상태는 항상 같은 색 + 같은 모양 + 같은 글자로 표시한다.
  */
 :root {
-  --background: #f3f1ea;
-  --foreground: #101f33;
+  --background: #f7f7f7;
+  --foreground: #111111;
   color-scheme: light;
 }
 
@@ -98,18 +98,18 @@ body {
 /* ── CommonGround 디자인 토큰 (DESIGN.md §3 값에서 종이·잉크 계열로 재조정) ─────────── */
 @theme {
   /* 중립: 종이(바탕) → 침하(입력·인용) → 표면(카드) */
-  --color-cg-bg: #f3f1ea;
-  --color-cg-sunken: #ebe8de;
-  --color-cg-surface: #ffffff;
-  --color-cg-navy: #101f33; /* 잉크: 제목·그림자·주요 텍스트 */
-  --color-cg-text: #243448;
-  --color-cg-muted: #4d5a6a;
-  --color-cg-border: #d6d1c4; /* 헤어라인 */
-  --color-cg-border-strong: #b5af9e;
+  --color-cg-bg: #f7f7f7;
+  --color-cg-sunken: #efefef;
+  --color-cg-surface: rgb(255 255 255 / 0.8);
+  --color-cg-navy: #111111; /* 잉크: 제목·그림자·주요 텍스트 */
+  --color-cg-text: #222222;
+  --color-cg-muted: #5c5c5c;
+  --color-cg-border: #e0e0e0; /* 헤어라인 */
+  --color-cg-border-strong: #bdbdbd;
   /* 신호색: 의미마다 하나 */
-  --color-cg-teal: #07727e; /* 주 행동 · 선택 */
-  --color-cg-teal-strong: #055a64;
-  --color-cg-teal-soft: #e0f0ef;
+  --color-cg-teal: #111111; /* 주 행동 · 선택 */
+  --color-cg-teal-strong: #333333;
+  --color-cg-teal-soft: #ececec;
   --color-cg-warning: #874708; /* 확인 필요: possible · reported · STALE */
   --color-cg-warning-soft: #fdf0d3;
   --color-cg-danger: #ae2217; /* 영향 확인 · 차단 · 이의 */
@@ -118,9 +118,9 @@ body {
   --color-cg-success-soft: #e5f3e9;
   --color-cg-unknown: #5b3d9e; /* 자료 부족 · UNKNOWN: 점선 + 보라, 경고와 겹치지 않게 */
   --color-cg-unknown-soft: #eee9f9;
-  --shadow-cg-card: 0 1px 0 rgb(16 31 51 / 0.05), 0 10px 22px -16px rgb(16 31 51 / 0.35);
-  --shadow-cg-offset: 4px 4px 0 0 var(--color-cg-navy);
-  --shadow-cg-offset-sm: 3px 3px 0 0 var(--color-cg-navy);
+  --shadow-cg-card: 0 22px 65px -30px rgb(0 0 0 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.95);
+  --shadow-cg-offset: 0 7px 22px rgb(0 0 0 / 0.16);
+  --shadow-cg-offset-sm: 0 5px 15px rgb(0 0 0 / 0.13);
   --ease-cg: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -129,7 +129,7 @@ body {
   font-size: 15px;
   line-height: 1.6;
   color: var(--color-cg-text);
-  background: var(--color-cg-bg);
+  background: transparent;
 }
 .cg-app code, .cg-app pre, .cg-mono {
   font-family: var(--font-cg-mono), ui-monospace, "SFMono-Regular", Consolas, monospace;
@@ -201,3 +201,11 @@ body {
   background-image: repeating-linear-gradient(135deg, currentColor 0 3px, transparent 3px 7px);
   opacity: 0.55;
 }
+
+/* ── Particle layer (Team Jackal 기준): 흑백 은색 입자 구체 + 제목 입자 reveal + 유리 카드 ── */
+.cg-particle-field { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; }
+.cg-particle-title { position: fixed; inset: 0; z-index: 30; width: 100%; height: 100%; pointer-events: none; }
+.cg-ruled { background-image: none; }
+.cg-app section.rounded-xl, .cg-app .rounded-xl.bg-cg-surface { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-color: rgb(255 255 255 / 0.9); }
+.cg-app .rounded-lg.bg-cg-teal, .cg-app button.bg-cg-teal, .cg-app a.bg-cg-teal { border-radius: 999px; }
+.cg-app .rounded-lg.bg-cg-teal:hover, .cg-app a.bg-cg-teal:hover { background: #333333; }
