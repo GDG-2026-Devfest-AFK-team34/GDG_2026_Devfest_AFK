@@ -44,7 +44,7 @@ fi
 claude -p \
   --model "$MODEL" \
   --effort "$EFFORT" \
-  --autocompact 100k \
+  --autocompact auto \
   --permission-mode bypassPermissions \
   --no-session-persistence \
   --output-format stream-json \
@@ -59,15 +59,25 @@ CLAUDE_RC="${PIPESTATUS[0]}"
 
 LIMIT_HIT=0
 if [ "$CLAUDE_RC" -ne 0 ] || grep -qiE '"is_error"\s*:\s*true' "$TURN_OUT" 2>/dev/null; then
-  if grep -qiE 'rate[_ -]?limit|usage[_ -]?limit|hit your limit|limit reached|quota|too many requests|overloaded|credit balance|429' "$TURN_OUT" 2>/dev/null; then
+  if grep -qiE 'rate[_ -]?limit|usage[_ -]?limit|hit your limit|weekly limit|5-hour limit|quota exceeded|too many requests|overloaded_error|credit balance|http 429|status 429' "$TURN_OUT" 2>/dev/null; then
     LIMIT_HIT=1
   fi
 fi
 rm -f "$TURN_OUT"
 
+THRASH_HIT=0
+if [ "$LIMIT_HIT" -eq 0 ] && [ "$CLAUDE_RC" -ne 0 ]; then
+  THRASH_HIT=1
+fi
 if [ "$LIMIT_HIT" -eq 1 ]; then
   python3 -c 'import sys, time; open(sys.argv[1], "w").write(str(int(time.time() + 600)))' "$COOLDOWN_FILE"
   echo -e "\033[1;33m[$(date +%H:%M:%S)] [${ROLE}] ⚡ Claude limit hit → 10m cooldown + FAILOVER to agy (${FB_MODEL}/${FB_EFFORT})\033[0m" | tee -a "$LOG_FILE"
+  run_agy "$FB_MODEL" "$FB_EFFORT"
+  exit $?
+fi
+
+if [ "$THRASH_HIT" -eq 1 ]; then
+  echo -e "\033[1;33m[$(date +%H:%M:%S)] [${ROLE}] 🔁 Claude turn error (non-quota) → single-turn fallback to agy (${FB_MODEL}/${FB_EFFORT})\033[0m" | tee -a "$LOG_FILE"
   run_agy "$FB_MODEL" "$FB_EFFORT"
   exit $?
 fi
