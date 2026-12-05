@@ -9,6 +9,7 @@
  */
 
 import { randomUUID } from "node:crypto";
+import { durableDispatch, durableEnabled } from "./durable";
 import { NextResponse } from "next/server";
 import { DomainError, isDomainError, type ContractReference } from "@/domain";
 import type { SnippetInput } from "@/server/services";
@@ -62,7 +63,9 @@ export async function handleApiRoute<T>(
   request: Request,
   fn: (requestId: string) => Promise<ApiSuccessResult<T> | T>,
   options: { isMutation?: boolean } = {},
-): Promise<NextResponse> {
+): Promise<Response> {
+  // Durable backend configured: the prototype route forwards to the Postgres-backed API.
+  if (durableEnabled()) return durableDispatch(request);
   const requestId = createRequestId();
 
   try {

@@ -20,6 +20,14 @@ import {
   MCP_PROTOCOL_VERSION,
   MCP_SERVER_INFO,
 } from "@/server/mcp";
+import {
+  callDurableMcpTool,
+  durableMcpEnabled,
+  DURABLE_MCP_INSTRUCTIONS,
+  DURABLE_MCP_TOOLS,
+  resolveDurableMcpContext,
+  toMcpError,
+} from "@/server/mcp/durable";
 
 type RpcId = string | number | null;
 
@@ -108,8 +116,9 @@ export async function GET(request: Request) {
     {
       server: MCP_SERVER_INFO,
       protocolVersion: MCP_PROTOCOL_VERSION,
-      toolCount: MCP_AGENT_TOOLS.length,
-      tools: MCP_AGENT_TOOLS,
+      backend: durableMcpEnabled() ? "durable-postgres" : "in-memory-prototype",
+      toolCount: (durableMcpEnabled() ? DURABLE_MCP_TOOLS : MCP_AGENT_TOOLS).length,
+      tools: durableMcpEnabled() ? DURABLE_MCP_TOOLS : MCP_AGENT_TOOLS,
       authScheme: "Bearer <AGENT_TOKEN>",
       ownerActionsExposed: false,
       antigravitySetup: {
@@ -173,7 +182,7 @@ export async function POST(request: Request) {
           protocolVersion: MCP_PROTOCOL_VERSION,
           capabilities: { tools: { listChanged: false } },
           serverInfo: MCP_SERVER_INFO,
-          instructions: MCP_INSTRUCTIONS,
+          instructions: durableMcpEnabled() ? DURABLE_MCP_INSTRUCTIONS : MCP_INSTRUCTIONS,
         },
         requestId,
       );
@@ -185,9 +194,27 @@ export async function POST(request: Request) {
       return rpcResult(id, {}, requestId);
 
     case "tools/list":
-      return rpcResult(id, { tools: MCP_AGENT_TOOLS }, requestId);
+      return rpcResult(id, { tools: durableMcpEnabled() ? DURABLE_MCP_TOOLS : MCP_AGENT_TOOLS }, requestId);
 
     case "tools/call": {
+      if (durableMcpEnabled()) {
+        if (!isPlainObject(params) || typeof params.name !== "string" || !params.name.trim()) {
+          return rpcError(id, -32602, 'Invalid params: "params.name" must be a non-empty tool name string.', requestId, { status: 400 });
+        }
+        let ctx;
+        try {
+          ctx = await resolveDurableMcpContext(request);
+        } catch (err) {
+          const e = toMcpError(err);
+          return rpcError(id, -32001, e.message, requestId, {
+            status: e.status,
+            data: { code: e.code, retryable: e.status >= 500 },
+            headers: e.status === 401 ? { "WWW-Authenticate": 'Bearer realm="commonground-mcp"' } : undefined,
+          });
+        }
+        return rpcResult(id, await callDurableMcpTool(ctx, params.name, params.arguments), requestId);
+      }
+
       let agentCtx;
       try {
         agentCtx = await resolveAgentBearerAuth(request);

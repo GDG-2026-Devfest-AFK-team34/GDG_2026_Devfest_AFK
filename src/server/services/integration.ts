@@ -1,6 +1,7 @@
 import type { AuthAdapter } from "@/domain/api";
 import type { ImpactAnalyzer } from "@/domain/contracts";
 import { postgres, type Database } from "@/server/repositories/postgres";
+import { durableAuth } from "@/server/auth/durable";
 import { BusinessError } from "./core";
 import { intentServices } from "./intents";
 import { intentReads } from "./read-model";
@@ -16,5 +17,5 @@ export function backend() {
   const url=process.env.DATABASE_URL;
   if(!url) throw new BusinessError("SERVICE_UNAVAILABLE","Database is not configured");
   db??=postgres(url);
-  return createBackend(db,adapters);
+  return createBackend(db,{...adapters,auth:adapters.auth??durableAuth(db)});
 }

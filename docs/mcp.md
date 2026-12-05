@@ -1,0 +1,147 @@
+# CommonGround MCP: connecting coding agents
+
+Remote MCP endpoint for independent coding agents working on the same CommonGround project.
+
+- **Endpoint:** `POST {APP_ORIGIN}/api/mcp` (stateless JSON-RPC 2.0 over HTTP, no session id)
+- **Auth:** `Authorization: Bearer <agent token>`. A browser session cookie is never accepted here.
+- **Discovery:** `GET /api/mcp` returns the tool list and which backend is active (`durable-postgres` or `in-memory-prototype`).
+
+The endpoint has two backends, selected at runtime:
+
+| `DATABASE_URL` | Backend | State |
+| --- | --- | --- |
+| set | `src/server/mcp/durable.ts` on `createBackend()` (the same services as `/api/v1`) | Postgres, survives restarts and is shared by every instance |
+| unset | `src/server/mcp/handler.ts` | in-memory prototype, lost on restart |
+
+Everything below describes the durable backend.
+
+## Tools
+
+| Tool | Service it calls | Notes |
+| --- | --- | --- |
+| `register_agent` | `projectWrites.registerAgent` | Sets this agent's display name and program |
+| `get_context` | `reads.context` + `writes.inbox` | Intents with versions, tasks, agents, this agent's drift (`SYNCED` / `STALE` / `UNKNOWN`), open request count |
+| `register_task` | `projectWrites.createTask` | Owner is always the calling agent |
+| `propose_change` | `writes.propose` | `API_CONTRACT` (structured) or `REQUIREMENT` (plain text). Result is a draft |
+| `analyze_change` | `writes.analyze` | Only the proposing agent. A provider failure is an error, never a made-up result |
+| `get_change` | `reads.change` | Change, previous content, latest analysis, the caller's own request |
+| `get_inbox` | `writes.inbox` | Persisted requests addressed to this agent, with target version and proposed content |
+| `respond_to_change` | `writes.respond` | `acknowledge` needs the exact `targetVersionId` and a handshake; `start`, `block`, `resume` |
+| `acknowledge_intent` | `writes.acknowledgeActive` | Explicit acknowledgement of the active version of an intent |
+| `report_completion` | `writes.report` | Implementation and test evidence. `reported` is not `confirmed` |
+| `get_updates` | `reads.events` | Audit events after a cursor |
+
+Not tools, by design: approve, reject, confirm a report, request changes, resolve a handshake, activate.
+These are owner decisions. The services also reject them for an agent credential, so a client that
+guesses a tool name gets `NOT_FOUND` and a direct service call gets `FORBIDDEN`.
+
+Reading is never an acknowledgement. `get_context` and `get_inbox` leave drift untouched; only
+`respond_to_change` (acknowledge) or `acknowledge_intent` records one, and it is tied to a version id.
+
+MCP does not wake an inactive agent. State is a persisted inbox; agents poll it with explicit tool calls
+before starting a task and at checkpoints.
+
+Every write is idempotent: an identical retry returns the stored result. Pass `idempotencyKey` only if
+you want to control the key yourself.
+
+## Getting an agent token
+
+Tokens are issued by the project owner and are scoped to one project and one agent. The raw token is
+shown once; only an HMAC-SHA256 digest is stored (`cg.credentials.token_hash`).
+
+```bash
+# 1. Owner session (sets the HttpOnly cg_session cookie)
+curl -sS -c cookies.txt -X POST "$APP_ORIGIN/api/v1/demo/session" \
+  -H "Origin: $APP_ORIGIN" -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" -d '{"scenarioKey":"post-delete-policy"}'
+
+# 2. Issue a token for an existing agent ({"agentId": "..."}) or a new one
+curl -sS -b cookies.txt -X POST "$APP_ORIGIN/api/v1/agents/credentials" \
+  -H "Origin: $APP_ORIGIN" -H "Content-Type: application/json" \
+  -d '{"displayName":"Frontend agent","program":"claude-code"}'
+# -> {"data":{"projectId":"...","agentId":"...","token":"cg_agent_...","expiresAt":"..."}}
+```
+
+`Origin` must equal the origin the server sees (`APP_ORIGIN`). An agent token cannot call this endpoint.
+
+## Client setup
+
+Keep the token in an environment variable. Do not commit it.
+
+**Claude Code**
+
+```bash
+claude mcp add --transport http commonground "$APP_ORIGIN/api/mcp" \
+  --header "Authorization: Bearer $CG_AGENT_TOKEN"
+```
+
+or a project `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "commonground": {
+      "type": "http",
+      "url": "https://YOUR-DEPLOYMENT/api/mcp",
+      "headers": { "Authorization": "Bearer ${CG_AGENT_TOKEN}" }
+    }
+  }
+}
+```
+
+**Any other client** that supports remote HTTP MCP servers: URL `…/api/mcp`, one static header
+`Authorization: Bearer <token>`. Clients other than Claude Code are untested in this branch.
+
+**Raw JSON-RPC**
+
+```bash
+curl -sS "$APP_ORIGIN/api/mcp" -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $CG_AGENT_TOKEN" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_inbox","arguments":{}}}'
+```
+
+Suggested instruction for the agent: "Before starting a task and at meaningful checkpoints, call
+`get_context` and `get_inbox`. For each pending request, `respond_to_change` with `acknowledge`, the
+exact `targetVersionId` and your understanding and plan; then `start`, and `report_completion` with
+evidence."
+
+## Deployment checklist
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | for durable mode | Server-only Postgres connection string. Apply `supabase/migrations/202612050001_intent.sql` first |
+| `APP_ORIGIN` | yes in production | Exact public origin; owner writes are rejected unless `Origin` matches |
+| `TOKEN_HASH_SECRET` | yes in production | At least 16 characters. Must stay the same across deploys and instances, or issued tokens stop resolving |
+
+The impact analyzer is a separate adapter (`ImpactAnalyzer` in `src/server/services/integration.ts`),
+owned by the AI engine. Until it is wired, `analyze_change` and `POST /changes/:id/analyze` answer
+`AI_UNAVAILABLE`.
+
+With `DATABASE_URL` set, the prototype route files under `src/app/api/v1/` forward each request to the
+durable handler (`src/app/api/v1/_lib/durable.ts`), because Next.js prefers a specific route file over
+the catch-all. Without it they keep serving the in-memory prototype.
+
+## Verification
+
+```bash
+npm test                                   # includes tests/mcp-durable.test.ts (PGlite)
+DATABASE_URL=... npm run start             # then, against that server:
+node scripts/smoke-mcp-durable.mjs http://localhost:3000
+```
+
+`tests/mcp-durable.test.ts` runs two agent clients on one project through the real services and
+migration: propose, analyze (injected analyzer double), owner approval, inbox, version-specific
+acknowledgement with handshake, clarification and owner answer, start, report with evidence, and
+checks that reported is not confirmed, that an agent cannot approve, confirm, impersonate another
+agent, or reach another project.
+
+## Limitations
+
+- No push or wake-up. Polling only.
+- No real analyzer in this branch (see above), so the HTTP smoke stops at `AI_UNAVAILABLE` and the
+  approval step is covered only by the test with an injected double.
+- No endpoint to revoke or rotate a token yet (`cg.credentials.revoked_at` exists and is honoured).
+- Demo projects and their tokens expire after two hours.
+- The web UI has no button for issuing agent tokens; use the REST call above.
+- Prototype-only routes (`/api/v1/dev/bootstrap`, `POST /recipients/:id/handshake`, auto approval
+  policy) do not exist in the durable API and answer `NOT_FOUND` or `INVALID_INPUT` in durable mode.
