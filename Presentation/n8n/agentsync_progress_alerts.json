@@ -1,0 +1,224 @@
+{
+  "id": "asProgressAlerts1",
+  "name": "AgentSync · 진행 상황 알림",
+  "nodes": [
+    {
+      "id": "cg000019-0000-4000-8000-000000000000",
+      "name": "1분마다 확인",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cg000020-0000-4000-8000-000000000000",
+      "name": "설정",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "baseUrl",
+              "value": "https://YOUR-AGENTSYNC-URL",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "projectId",
+              "value": "YOUR_PROJECT_ID",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "notifyUrl",
+              "value": "https://hooks.slack.com/services/REPLACE_ME",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cg000021-0000-4000-8000-000000000000",
+      "name": "커서 읽기",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const store = $getWorkflowStaticData('global');\nreturn [{ json: { cursor: store.cursor || '0' } }];"
+      }
+    },
+    {
+      "id": "cg000022-0000-4000-8000-000000000000",
+      "name": "이벤트 조회",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('설정').first().json.baseUrl }}/api/v1/events?afterCursor={{ $json.cursor }}&limit=200",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "asOwnerToken0001",
+          "name": "AgentSync Owner Token"
+        }
+      }
+    },
+    {
+      "id": "cg000023-0000-4000-8000-000000000000",
+      "name": "프로젝트 현황 조회",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('설정').first().json.baseUrl }}/api/v1/projects/{{ $('설정').first().json.projectId }}/context",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "asOwnerToken0001",
+          "name": "AgentSync Owner Token"
+        }
+      }
+    },
+    {
+      "id": "cg000024-0000-4000-8000-000000000000",
+      "name": "알림 대상 추리기",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const { events, nextCursor } = $('이벤트 조회').first().json.data;\nconst ctx = $json.data;\n$getWorkflowStaticData('global').cursor = nextCursor;\n\nconst LABEL = {\n  change_approved: '변경 승인 · 수신함 생성', handshake_submitted: '에이전트가 이해 내용을 제출',\n  recipient_reported: '결과 보고 도착', recipient_confirmed: '보고 확인', change_activated: '새 버전 활성화',\n  change_rejected: '변경 거절', analysis_failed: '영향 분석 실패',\n};\nconst news = events.filter(e => LABEL[e.action]);\nif (news.length === 0) return [];   // 새 소식이 있을 때만 알림\n\nconst name = id => ctx.agents.find(a => a.id === id)?.displayName || id;\nconst todo = [];\nfor (const change of ctx.changes.filter(c => c.status === 'approved')) {\n  const rs = ctx.recipients.filter(r => r.changeId === change.id);\n  for (const r of rs) {\n    const hs = r.handshake;\n    const who = change.title + ' · ' + name(r.agentId);\n    if (r.status === 'blocked') todo.push(who + ': 차단됨 — ' + r.blockedReason);\n    else if (hs && !hs.humanResolution && (hs.responseStatus !== 'ACCEPTED' || hs.alignment?.verdict === 'POSSIBLE_MISUNDERSTANDING'))\n      todo.push(who + ': 이해 내용에 담당자 답변 필요');\n    else if (r.status === 'reported') todo.push(who + ': 결과 보고 확인 대기');\n    else if (r.status === 'pending') todo.push(who + ': 아직 수신 확인 전 — 에이전트를 실행해 주세요');\n  }\n  if (rs.length && rs.filter(r => r.required).every(r => r.status === 'confirmed'))\n    todo.push(change.title + ': 모든 보고 확인 완료 — 활성화 가능');\n}\nconst count = {};\nfor (const e of news) count[LABEL[e.action]] = (count[LABEL[e.action]] || 0) + 1;\nconst text = '[AgentSync] ' + ctx.project.name + '\\n'\n  + Object.entries(count).map(([k, n]) => '• ' + k + ' ' + n + '건').join('\\n')\n  + (todo.length ? '\\n\\n지금 필요한 일\\n' + todo.map(t => '→ ' + t).join('\\n') : '');\nreturn [{ json: { text, cursor: nextCursor } }];"
+      }
+    },
+    {
+      "id": "cg000025-0000-4000-8000-000000000000",
+      "name": "팀 채널 알림",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('설정').first().json.notifyUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "1분마다 확인": {
+      "main": [
+        [
+          {
+            "node": "설정",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "설정": {
+      "main": [
+        [
+          {
+            "node": "커서 읽기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "커서 읽기": {
+      "main": [
+        [
+          {
+            "node": "이벤트 조회",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "이벤트 조회": {
+      "main": [
+        [
+          {
+            "node": "프로젝트 현황 조회",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "프로젝트 현황 조회": {
+      "main": [
+        [
+          {
+            "node": "알림 대상 추리기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "알림 대상 추리기": {
+      "main": [
+        [
+          {
+            "node": "팀 채널 알림",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}

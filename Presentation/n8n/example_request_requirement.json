@@ -1,0 +1,6 @@
+{
+  "contractKey": "policy.post.delete",
+  "title": "게시글 삭제 권한 제한",
+  "statement": "게시글은 작성자와 관리자만 삭제할 수 있다.",
+  "reason": "권한 없는 삭제를 막기 위해"
+}

@@ -1,0 +1,28 @@
+{
+  "contractKey": "user.read",
+  "title": "user.read name → fullName",
+  "reason": "사용자 프로필의 name을 fullName으로 변경합니다.",
+  "proposedBody": {
+    "contractKey": "user.read",
+    "method": "GET",
+    "path": "/api/users/{id}",
+    "description": "사용자 프로필 조회",
+    "responseSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "fullName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "fullName"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

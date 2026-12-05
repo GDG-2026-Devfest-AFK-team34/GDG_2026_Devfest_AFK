@@ -1,0 +1,811 @@
+{
+  "id": "asChangeApproval1",
+  "name": "AgentSync · 변경 접수와 승인",
+  "nodes": [
+    {
+      "id": "cg000001-0000-4000-8000-000000000000",
+      "name": "변경 접수",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "agentsync/change",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "as-change-intake"
+    },
+    {
+      "id": "cg000002-0000-4000-8000-000000000000",
+      "name": "설정",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        230,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "baseUrl",
+              "value": "https://YOUR-AGENTSYNC-URL",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "projectId",
+              "value": "YOUR_PROJECT_ID",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "notifyUrl",
+              "value": "https://hooks.slack.com/services/REPLACE_ME",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cg000003-0000-4000-8000-000000000000",
+      "name": "프로젝트 컨텍스트 조회",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('설정').first().json.baseUrl }}/api/v1/projects/{{ $('설정').first().json.projectId }}/context",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "asOwnerToken0001",
+          "name": "AgentSync Owner Token"
+        }
+      }
+    },
+    {
+      "id": "cg000004-0000-4000-8000-000000000000",
+      "name": "변경안 구성",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        690,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const req = $('변경 접수').first().json.body;\nconst ctx = $json.data;\nconst intent = ctx.contracts.find(c => c.key === req.contractKey || c.id === req.contractId);\nif (!intent) throw new Error('등록되지 않은 의도입니다: ' + (req.contractKey || req.contractId));\nconst active = intent.versions.find(v => v.id === intent.activeVersionId);\n// 요구사항 문장은 CORE(사람 결정), API 계약은 MINOR(자동 진행)\nconst importance = intent.importance || (intent.type === 'REQUIREMENT' ? 'CORE' : 'MINOR');\nconst proposedBody = req.proposedBody || { ...active.body, statement: req.statement };\nreturn [{ json: {\n  contractId: intent.id, contractKey: intent.key, baseVersionId: intent.activeVersionId, importance,\n  policy: importance === 'CORE' ? 'manual' : 'auto',\n  proposedBody, reason: req.reason, title: req.title || intent.name + ' 변경',\n} }];"
+      }
+    },
+    {
+      "id": "cg000005-0000-4000-8000-000000000000",
+      "name": "진행 방식 설정",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        920,
+        300
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('설정').first().json.baseUrl }}/api/v1/projects/{{ $('설정').first().json.projectId }}/settings",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "=n8n-{{ $execution.id }}-policy"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ approvalPolicy: $json.policy }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "asOwnerToken0001",
+          "name": "AgentSync Owner Token"
+        }
+      }
+    },
+    {
+      "id": "cg000006-0000-4000-8000-000000000000",
+      "name": "변경 등록",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1150,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('설정').first().json.baseUrl }}/api/v1/changes",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "=n8n-{{ $execution.id }}-propose"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify((({ contractId, baseVersionId, proposedBody, reason, title }) => ({ contractId, baseVersionId, proposedBody, reason, title }))($('변경안 구성').first().json)) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "asOwnerToken0001",
+          "name": "AgentSync Owner Token"
+        }
+      }
+    },
+    {
+      "id": "cg000007-0000-4000-8000-000000000000",
+      "name": "영향 분석",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1380,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('설정').first().json.baseUrl }}/api/v1/changes/{{ $json.data.id }}/analyze",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "=n8n-{{ $execution.id }}-analyze"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ expectedRevision: $json.data.revision }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "asOwnerToken0001",
+          "name": "AgentSync Owner Token"
+        }
+      }
+    },
+    {
+      "id": "cg000008-0000-4000-8000-000000000000",
+      "name": "수신 계획 작성",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1840,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const { change, analysis } = $('영향 분석').first().json.data;\nconst ctx = $('프로젝트 컨텍스트 조회').first().json.data;\nconst draft = $('변경안 구성').first().json;\nconst LABEL = { affected: '수정 영향 확인', possible: '영향 가능성', unknown: '자료 부족', no_evidence: '연관 미발견' };\nconst agentName = id => ctx.agents.find(a => a.id === id)?.displayName || id;\nconst byAgent = {};\nconst lines = [];\nfor (const f of analysis.findings) {\n  const task = ctx.tasks.find(t => t.id === f.taskId);\n  if (!task) continue;\n  if (f.verdict !== 'no_evidence') lines.push('• ' + agentName(task.ownerAgentId) + ' · ' + task.title + ' — ' + LABEL[f.verdict]);\n  if (f.verdict !== 'no_evidence') (byAgent[task.ownerAgentId] ||= []).push(task.id);\n}\nconst recipientPlan = Object.entries(byAgent).map(([agentId, taskIds]) => ({\n  agentId, taskIds, required: true,\n  request: '바뀐 의도를 확인하고 이해 내용·적용 계획을 제출한 뒤 결과를 보고해 주세요.',\n}));\nconst needsHuman = change.status === 'analyzed' && recipientPlan.length > 0;\nreturn [{ json: {\n  changeId: change.id, revision: change.revision, status: change.status, analysisId: analysis.id,\n  importance: draft.importance, title: draft.title, reason: draft.reason, engine: analysis.engine,\n  recipientPlan, route: needsHuman ? 'human' : 'auto',\n  brief: analysis.summary + '\\n' + lines.join('\\n') + (analysis.findings.length > lines.length ? '\\n그 외 ' + (analysis.findings.length - lines.length) + '개 작업: 등록 정보에서 연관 미발견' : ''),\n} }];"
+      }
+    },
+    {
+      "id": "cg000009-0000-4000-8000-000000000000",
+      "name": "접수 응답",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2070,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ changeId: $json.changeId, importance: $json.importance, status: $json.status, route: $json.route, recipients: $json.recipientPlan.length }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "cg000010-0000-4000-8000-000000000000",
+      "name": "사람 결정 필요?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2300,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "human",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cg000011-0000-4000-8000-000000000000",
+      "name": "승인 요청 작성",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2530,
+        100
+      ],
+      "parameters": {
+        "jsCode": "const p = $('수신 계획 작성').first().json;\nreturn [{ json: { text: '[AgentSync] 결정이 필요합니다: ' + p.title + '\\n이유: ' + p.reason + '\\n' + p.brief + '\\n결정하기: ' + $execution.resumeFormUrl } }];"
+      }
+    },
+    {
+      "id": "cg000012-0000-4000-8000-000000000000",
+      "name": "담당자에게 승인 요청",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2760,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('설정').first().json.notifyUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "cg000013-0000-4000-8000-000000000000",
+      "name": "사람 결정 대기",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2990,
+        100
+      ],
+      "parameters": {
+        "resume": "form",
+        "formTitle": "AgentSync 변경 결정",
+        "formDescription": "={{ $('수신 계획 작성').first().json.title }}\n{{ $('수신 계획 작성').first().json.brief }}",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "결정",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "승인"
+                  },
+                  {
+                    "option": "거절"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "의견",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "webhookId": "as-decision-form"
+    },
+    {
+      "id": "cg000014-0000-4000-8000-000000000000",
+      "name": "승인?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3220,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json['결정'] }}",
+              "rightValue": "승인",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cg000015-0000-4000-8000-000000000000",
+      "name": "변경 승인",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3680,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('설정').first().json.baseUrl }}/api/v1/changes/{{ $('수신 계획 작성').first().json.changeId }}/approve",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "=n8n-{{ $execution.id }}-approve"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ expectedRevision: $('수신 계획 작성').first().json.revision, analysisId: $('수신 계획 작성').first().json.analysisId, recipientPlan: $('수신 계획 작성').first().json.recipientPlan, excludedFindings: [] }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "asOwnerToken0001",
+          "name": "AgentSync Owner Token"
+        }
+      }
+    },
+    {
+      "id": "cg000016-0000-4000-8000-000000000000",
+      "name": "변경 거절",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3680,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('설정').first().json.baseUrl }}/api/v1/changes/{{ $('수신 계획 작성').first().json.changeId }}/reject",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "=n8n-{{ $execution.id }}-reject"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ expectedRevision: $('수신 계획 작성').first().json.revision, reason: $json['의견'] || '담당자가 거절했습니다.' }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "asOwnerToken0001",
+          "name": "AgentSync Owner Token"
+        }
+      }
+    },
+    {
+      "id": "cg000017-0000-4000-8000-000000000000",
+      "name": "결과 정리",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4140,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const p = $('수신 계획 작성').first().json;\nconst approved = $('변경 승인').isExecuted ? $('변경 승인').first().json.data : null;\nconst rejected = $('변경 거절').isExecuted;\nconst status = approved ? 'approved' : rejected ? 'rejected' : p.status;\nconst sent = approved?.recipients?.length ?? p.recipientPlan.length;\nconst msg = status === 'approved' ? '승인 완료 · 확인 요청 ' + sent + '건 생성 · 적용 중인 버전은 유지'\n  : status === 'rejected' ? '거절되었습니다'\n  : '분석 완료 · 수신 대상 ' + sent + '곳';\nreturn [{ json: { changeId: p.changeId, status, text: '[AgentSync] ' + p.title + '\\n' + msg + (p.route === 'auto' ? '\\n' + p.brief : '') } }];"
+      }
+    },
+    {
+      "id": "cg000018-0000-4000-8000-000000000000",
+      "name": "결과 알림",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4370,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('설정').first().json.notifyUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "cg000026-0000-4000-8000-000000000000",
+      "name": "자동 진행 복원",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1610,
+        300
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('설정').first().json.baseUrl }}/api/v1/projects/{{ $('설정').first().json.projectId }}/settings",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "=n8n-{{ $execution.id }}-restore"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ approvalPolicy: 'auto' }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "asOwnerToken0001",
+          "name": "AgentSync Owner Token"
+        }
+      }
+    },
+    {
+      "id": "cg000027-0000-4000-8000-000000000000",
+      "name": "사람 결정으로 기록",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3450,
+        0
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('설정').first().json.baseUrl }}/api/v1/projects/{{ $('설정').first().json.projectId }}/settings",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "=n8n-{{ $execution.id }}-human"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ approvalPolicy: 'manual' }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "asOwnerToken0001",
+          "name": "AgentSync Owner Token"
+        }
+      }
+    },
+    {
+      "id": "cg000028-0000-4000-8000-000000000000",
+      "name": "승인 후 자동 진행 복원",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3910,
+        0
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('설정').first().json.baseUrl }}/api/v1/projects/{{ $('설정').first().json.projectId }}/settings",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "=n8n-{{ $execution.id }}-restore-after"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ approvalPolicy: 'auto' }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "asOwnerToken0001",
+          "name": "AgentSync Owner Token"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "변경 접수": {
+      "main": [
+        [
+          {
+            "node": "설정",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "설정": {
+      "main": [
+        [
+          {
+            "node": "프로젝트 컨텍스트 조회",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "프로젝트 컨텍스트 조회": {
+      "main": [
+        [
+          {
+            "node": "변경안 구성",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "변경안 구성": {
+      "main": [
+        [
+          {
+            "node": "진행 방식 설정",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "진행 방식 설정": {
+      "main": [
+        [
+          {
+            "node": "변경 등록",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "변경 등록": {
+      "main": [
+        [
+          {
+            "node": "영향 분석",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "영향 분석": {
+      "main": [
+        [
+          {
+            "node": "자동 진행 복원",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "자동 진행 복원": {
+      "main": [
+        [
+          {
+            "node": "수신 계획 작성",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "수신 계획 작성": {
+      "main": [
+        [
+          {
+            "node": "접수 응답",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "접수 응답": {
+      "main": [
+        [
+          {
+            "node": "사람 결정 필요?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "사람 결정 필요?": {
+      "main": [
+        [
+          {
+            "node": "승인 요청 작성",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "결과 정리",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "승인 요청 작성": {
+      "main": [
+        [
+          {
+            "node": "담당자에게 승인 요청",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "담당자에게 승인 요청": {
+      "main": [
+        [
+          {
+            "node": "사람 결정 대기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "사람 결정 대기": {
+      "main": [
+        [
+          {
+            "node": "승인?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "승인?": {
+      "main": [
+        [
+          {
+            "node": "사람 결정으로 기록",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "변경 거절",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "사람 결정으로 기록": {
+      "main": [
+        [
+          {
+            "node": "변경 승인",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "변경 승인": {
+      "main": [
+        [
+          {
+            "node": "승인 후 자동 진행 복원",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "승인 후 자동 진행 복원": {
+      "main": [
+        [
+          {
+            "node": "결과 정리",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "변경 거절": {
+      "main": [
+        [
+          {
+            "node": "결과 정리",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "결과 정리": {
+      "main": [
+        [
+          {
+            "node": "결과 알림",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}
