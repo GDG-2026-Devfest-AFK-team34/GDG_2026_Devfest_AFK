@@ -27,7 +27,7 @@ export function VerificationTimeline({ r }: { r: RecipientDTO }) {
   const cls: Record<StepState, string> = {
     done: "border-cg-success/50 bg-cg-success-soft text-cg-success",
     attention: "border-cg-warning/60 bg-cg-warning-soft text-cg-warning",
-    todo: "border-cg-border bg-white text-cg-muted",
+    todo: "border-dashed border-cg-border-strong bg-white text-cg-muted",
   };
   const mark: Record<StepState, string> = { done: "✓", attention: "!", todo: "·" };
   return (

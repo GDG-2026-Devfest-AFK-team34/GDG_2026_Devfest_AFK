@@ -36,7 +36,7 @@ export function collectAttention(snapshot: ProjectSnapshot): Item[] {
     if (d.state === "SYNCED" || !d.latestIsCandidate) continue;
     const intent = snapshot.contracts.find((x) => x.id === d.intentId);
     items.push({
-      key: `dr-${d.agentId}-${d.intentId}`, who: name(d.agentId), tone: d.state === "STALE" ? "warning" : "neutral", tag: d.state,
+      key: `dr-${d.agentId}-${d.intentId}`, who: name(d.agentId), tone: d.state === "STALE" ? "warning" : "unknown", tag: d.state,
       what: `${intent?.key} 확인 ${d.acknowledged ? `v${d.acknowledged.acknowledgedVersion}` : "없음"} / 최신 승인 v${d.latestVersion}`, href: `${base}/contracts`,
     });
   }

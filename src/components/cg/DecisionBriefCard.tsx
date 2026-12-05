@@ -18,13 +18,13 @@ const ENGINE_LABEL: Record<string, string> = {
 export function DecisionBriefCard({ brief, importance, assessment }: { brief: DecisionBrief; importance: IntentImportance; assessment?: ImportanceAssessment | null }) {
   const imp = IMPORTANCE_LABEL[importance];
   return (
-    <section className="rounded-xl border-2 border-cg-teal/40 bg-white p-4 shadow-sm" data-testid="decision-brief" aria-label="결정 카드">
+    <section className="rounded-xl border border-cg-navy bg-white p-4 shadow-cg-offset sm:p-6" data-testid="decision-brief" aria-label="결정 카드">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={importance === "CORE" ? "warning" : "teal"}>{imp.label}</Badge>
         {assessment?.escalated && <Badge tone="danger">규칙으로 핵심 상향</Badge>}
         <Badge tone="neutral"><Sparkles className="h-3 w-3" aria-hidden />{ENGINE_LABEL[brief.engine] ?? `AI 요약 · ${brief.engine}`}</Badge>
       </div>
-      <p className="mt-3 text-lg font-bold leading-snug text-cg-navy">{brief.headline}</p>
+      <p className="mt-4 text-xl font-bold leading-snug tracking-tight text-cg-navy sm:text-2xl">{brief.headline}</p>
       {importance === "CORE" && <p className="mt-1 text-xs text-cg-muted">{imp.hint}</p>}
       {assessment && <ImportanceReasons assessment={assessment} />}
 
@@ -51,7 +51,7 @@ export function DecisionBriefCard({ brief, importance, assessment }: { brief: De
 /** 왜 핵심(또는 일반)인지: ① 등록된 중요도 + ② 규칙 상향 결과를 그대로 보여 준다 */
 export function ImportanceReasons({ assessment }: { assessment: ImportanceAssessment }) {
   return (
-    <div className="mt-3 rounded-lg border border-cg-border bg-slate-50 p-3 text-sm" data-testid="importance-reasons">
+    <div className="mt-3 rounded-lg border border-cg-border bg-cg-sunken p-3 text-sm" data-testid="importance-reasons">
       <p className="flex items-center gap-1 font-semibold text-cg-navy">
         <Scale className="h-4 w-4" aria-hidden />왜 {assessment.level === "CORE" ? "핵심" : "일반"}인가
         <span className="text-xs font-normal text-cg-muted">· {assessment.engine === "fixture-rule" ? "규칙 판정 · 실제 AI 아님" : assessment.engine}</span>
@@ -66,13 +66,13 @@ export function ImportanceReasons({ assessment }: { assessment: ImportanceAssess
 export function ChangePreview({ preview }: { preview: PermissionPreview }) {
   const [when, setWhen] = useState<"before" | "after">("after");
   return (
-    <div className="mt-4 border-t border-cg-border pt-4" data-testid="change-preview">
+    <div className="mt-5 border-t border-cg-navy/30 pt-4" data-testid="change-preview">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="flex items-center gap-1 text-sm font-semibold text-cg-navy"><Eye className="h-4 w-4" aria-hidden />미리보기 · {preview.action}</h4>
         <div role="tablist" aria-label="미리보기 시점" className="inline-flex rounded-lg border border-cg-border p-0.5 text-sm">
           {(["before", "after"] as const).map((w) => (
             <button key={w} role="tab" aria-selected={when === w} onClick={() => setWhen(w)} data-testid={`preview-${w}`}
-              className={`min-h-9 rounded-md px-3 font-semibold ${when === w ? "bg-cg-navy text-white" : "text-cg-muted"}`}>
+              className={`min-h-11 rounded-md px-3 font-semibold hover:bg-cg-sunken ${when === w ? "bg-cg-navy text-white hover:bg-cg-navy" : "text-cg-muted"}`}>
               {w === "before" ? "변경 전" : "변경 후"}
             </button>
           ))}

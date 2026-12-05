@@ -16,18 +16,20 @@ const NAV = [
 
 export function TopBar({ projectName, demo }: { projectName?: string; demo?: boolean }) {
   return (
-    <header className="flex flex-wrap items-center gap-3 bg-cg-navy px-4 py-3 text-white">
-      <Link href="/" className="flex items-center gap-2 font-bold">
-        <span className="grid h-8 w-8 place-items-center rounded-lg bg-cg-teal text-sm">CG</span>
-        CommonGround
-      </Link>
-      {projectName && (
-        <>
-          <span className="text-white/40" aria-hidden>/</span>
-          <span className="cg-wrap min-w-0 text-sm text-white/90">{projectName}</span>
-          {demo && <Badge tone="warning">예시</Badge>}
-        </>
-      )}
+    <header className="border-b border-cg-navy/80 bg-cg-bg/90 backdrop-blur">
+      <div className="mx-auto flex max-w-[1120px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
+        <Link href="/" className="flex items-center gap-2.5 rounded-md font-bold tracking-tight text-cg-navy">
+          <span className="cg-mono grid h-8 w-8 place-items-center rounded-md border border-cg-navy bg-cg-navy text-[13px] font-semibold text-white shadow-[2px_2px_0_0_var(--color-cg-teal)]">CG</span>
+          CommonGround
+        </Link>
+        {projectName && (
+          <>
+            <span className="text-cg-border-strong" aria-hidden>/</span>
+            <span className="cg-wrap min-w-0 text-sm font-medium text-cg-text">{projectName}</span>
+            {demo && <Badge tone="warning">예시</Badge>}
+          </>
+        )}
+      </div>
     </header>
   );
 }
@@ -41,10 +43,10 @@ export function ProjectShell({ projectId, projectName, demo, children }: { proje
     <div className="cg-app min-h-screen">
       <TopBar projectName={projectName} demo={demo} />
       <DataSourceBanner />
-      <nav aria-label="프로젝트" className="flex gap-1 overflow-x-auto border-b border-cg-border bg-white px-2 md:hidden">
+      <nav aria-label="프로젝트" className="sticky top-0 z-20 flex gap-1 overflow-x-auto border-b border-cg-navy/80 bg-cg-bg/95 px-2 backdrop-blur md:hidden">
         {NAV.map((n) => (
           <Link key={n.href} href={`${base}/${n.href}`} aria-current={active(n.href) ? "page" : undefined}
-            className={`flex min-h-11 items-center px-3 text-sm font-semibold ${active(n.href) ? "border-b-2 border-cg-teal text-cg-teal" : "text-cg-muted"}`}>
+            className={`flex min-h-11 items-center px-3 text-sm font-semibold ${active(n.href) ? "border-b-[3px] border-cg-navy text-cg-navy" : "text-cg-muted hover:text-cg-navy"}`}>
             {n.label}
           </Link>
         ))}
@@ -55,13 +57,13 @@ export function ProjectShell({ projectId, projectName, demo, children }: { proje
             {NAV.map((n) => (
               <li key={n.href}>
                 <Link href={`${base}/${n.href}`} aria-current={active(n.href) ? "page" : undefined}
-                  className={`flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold ${active(n.href) ? "bg-cg-teal-soft text-cg-teal" : "text-cg-muted hover:bg-white"}`}>
+                  className={`flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold ${active(n.href) ? "border border-cg-navy bg-white text-cg-navy shadow-cg-offset-sm" : "border border-transparent text-cg-muted hover:bg-cg-sunken hover:text-cg-navy"}`}>
                   <n.icon className="h-4 w-4" aria-hidden />{n.label}
                 </Link>
               </li>
             ))}
             <li className="pt-3">
-              <Link href="/demo" className="flex min-h-11 items-center rounded-lg px-3 text-xs text-cg-muted hover:bg-white">← 예시 체험으로</Link>
+              <Link href="/demo" className="flex min-h-11 items-center rounded-lg px-3 text-xs text-cg-muted hover:bg-cg-sunken">← 예시 체험으로</Link>
             </li>
           </ul>
         </nav>

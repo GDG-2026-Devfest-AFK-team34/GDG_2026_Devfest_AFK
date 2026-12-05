@@ -47,12 +47,12 @@ export function TextIntentDiff({ before, after, reason, beforeLabel = "이전 �
   return (
     <div className="space-y-3" data-testid="intent-diff">
       <div className="grid gap-3 md:grid-cols-2">
-        <div className="rounded-lg border border-cg-border bg-slate-50 p-3">
-          <p className="mb-1 text-xs font-semibold text-cg-muted">{beforeLabel}</p>
+        <div className="rounded-lg border border-cg-border bg-cg-sunken p-3">
+          <p className="cg-eyebrow mb-1.5">{beforeLabel}</p>
           <Line parts={d.before} />
         </div>
-        <div className="rounded-lg border border-cg-teal/40 bg-white p-3">
-          <p className="mb-1 text-xs font-semibold text-cg-teal">{afterLabel}</p>
+        <div className="rounded-lg border border-cg-navy bg-white p-3 shadow-cg-offset-sm">
+          <p className="cg-eyebrow mb-1.5 text-cg-teal">{afterLabel}</p>
           <Line parts={d.after} />
         </div>
       </div>
