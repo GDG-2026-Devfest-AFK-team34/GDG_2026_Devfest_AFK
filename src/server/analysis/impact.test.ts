@@ -37,6 +37,7 @@ test("U01/U05 · fixture A matches declared dependencies and carries verified qu
     ["affected", "affected", "affected", "no_evidence", "unknown"]);
   assert.deepEqual(result.findings.slice(0, 3).map(({ derivedBy }) => derivedBy), ["hybrid", "hybrid", "hybrid"]);
   assert.deepEqual(result.findings[0]?.evidence, rowsA()[0].evidence);
+  assert.ok(result.findings[0].suggestedActions.some((action) => action.includes(name)));
   assert.deepEqual(result.recipientPlan.map(({ agentId }) => agentId), ["Frontend", "Backend", "Testing", "Export"]);
   assert.equal(result.snapshot.repositoryScanned, false);
 });
@@ -114,9 +115,12 @@ test("validates a multiline quote against LF-normalized source and its exact inc
 });
 
 test("U06 · fixture B verifies model-only semantic evidence and preserves the proposed unit", async () => {
+  const task = fixtureB.tasks[0];
+  const action = "amount를 천 원 단위로 표시하고 금액 표시 테스트를 갱신하세요.";
+  const finding = { ...row(task, "possible"), suggestedActions: [action] };
   const result = await analyzeImpact(fixtureB, { model: async ({ prompt }) => {
     assert.match(prompt, /천 원/u);
-    return { findings: [row(fixtureB.tasks[0], "possible")] };
+    return { findings: [finding] };
   } });
   assert.equal(result.state, "succeeded");
   assert.deepEqual(result.diff, [{ op: "replace", path: "/responseSchema/properties/amount/description",
@@ -124,10 +128,13 @@ test("U06 · fixture B verifies model-only semantic evidence and preserves the p
   assert.equal(result.findings[0].verdict, "possible");
   assert.equal(result.findings[0].derivedBy, "ai");
   assert.equal(result.findings[0].evidence[0].quote, 'return body.amount + "원";');
+  assert.deepEqual(result.findings[0].suggestedActions, [action]);
   assert.ok(result.findings[0].questions.length);
-  const invalid = await analyzeImpact(fixtureB, { model: async () => ({ findings: [row(fixtureB.tasks[0], "possible", false)] }) });
-  assert.equal(invalid.state, "failed");
-  assert.equal(invalid.error.code, "AI_OUTPUT_INVALID");
+  for (const incomplete of [{ ...finding, evidence: [] }, { ...finding, suggestedActions: [] }]) {
+    const invalid = await analyzeImpact(fixtureB, { model: async () => ({ findings: [incomplete] }) });
+    assert.equal(invalid.state, "failed");
+    assert.equal(invalid.error.code, "AI_OUTPUT_INVALID");
+  }
 });
 
 test("U07 · accepts schema depth 5 and rejects depth 6 and unsupported schemas", async () => {

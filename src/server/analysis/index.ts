@@ -74,7 +74,8 @@ function ruleFinding(task: TaskSnapshot, coverage: TaskCoverage, contractId: str
   if (coverage.matchedChangePaths.length > 0) {
     return { ...base, verdict: "affected", severity: "high",
       reason: "등록된 계약 의존 경로에 구조 변경이 있습니다.",
-      suggestedActions: ["등록된 의존 경로에서 변경된 응답을 확인하세요."], questions: [] };
+      suggestedActions: coverage.matchedChangePaths.map((path) =>
+        `${path} 변경을 반영하고 제안 계약으로 등록된 의존 작업을 테스트하세요.`), questions: [] };
   }
   if (task.contractRefs.length > 0 && task.contractRefs.every((reference) => reference.contractId !== contractId)) {
     return { ...base, verdict: "no_evidence", severity: "low",
@@ -90,12 +91,18 @@ function ruleFinding(task: TaskSnapshot, coverage: TaskCoverage, contractId: str
 function mergeFinding(model: Omit<ImpactFinding, "derivedBy">, rule?: ImpactFinding): ImpactFinding {
   if (rule) {
     if (rule.verdict === "affected" && model.verdict === "affected" && model.evidence.length > 0) {
-      return { ...model, severity: rule.severity, derivedBy: "hybrid" };
+      return { ...model, severity: rule.severity, derivedBy: "hybrid",
+        suggestedActions: model.suggestedActions.length > 0 ? model.suggestedActions : rule.suggestedActions };
     }
     return rule;
   }
-  if ((model.verdict === "affected" || model.verdict === "possible") && model.evidence.length === 0) {
-    throw new AnalysisError("AI_OUTPUT_INVALID", "An AI impact finding lacks verified source evidence.");
+  if (model.verdict === "affected" || model.verdict === "possible") {
+    if (model.evidence.length === 0) {
+      throw new AnalysisError("AI_OUTPUT_INVALID", "An AI impact finding lacks verified source evidence.");
+    }
+    if (model.suggestedActions.length === 0) {
+      throw new AnalysisError("AI_OUTPUT_INVALID", "An AI impact finding lacks adaptation instructions.");
+    }
   }
   if ((model.verdict === "possible" || model.verdict === "unknown") && model.questions.length === 0) {
     throw new AnalysisError("AI_OUTPUT_INVALID", "A finding that needs confirmation lacks a follow-up question.");
