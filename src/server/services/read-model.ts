@@ -28,7 +28,7 @@ export function intentReads(db:Database) { return {
     const p=await project(q,c);
     const ch=await one<Row&{type:IntentType; revision:number; active_version_id:string;status:string;approved_context_revision:number|null;proposal_revision:number;base_version_id:string;previous_body:IntentContent}>(q,`select ch.*,i.type,i.active_version_id,v.body previous_body from cg.changes ch join cg.contracts i on i.id=ch.contract_id join cg.contract_versions v on v.id=ch.base_version_id where ch.project_id=$1 and ch.id=$2`,[c.projectId,id]);
     const [a]=await q.rows<Row>("select * from cg.analyses where project_id=$1 and change_id=$2 order by started_at desc,id desc limit 1",[c.projectId,id]);
-    const rs=(await q.rows<Row>("select * from cg.change_recipients where project_id=$1 and change_id=$2 and ($3::uuid is null or agent_id=$3) order by id",[c.projectId,id,c.agentId])).map(recipientDto);
+    const rs=(await q.rows<Row>("select r.*,v.version_no target_version from cg.change_recipients r join cg.contract_versions v on v.id=r.target_version_id where r.project_id=$1 and r.change_id=$2 and ($3::uuid is null or r.agent_id=$3) order by r.id",[c.projectId,id,c.agentId])).map(recipientDto);
     const analysis=a?analysisDto(a,ch.revision):null;
     if(analysis && ["draft","analyzed"].includes(ch.status) && (analysis.proposalRevision!==ch.proposal_revision||analysis.projectContextRevision!==p.context_revision||ch.base_version_id!==ch.active_version_id||analysis.state==="running"&&Date.now()-Date.parse(analysis.startedAt)>90000)) analysis.state="stale";
     const activationBlockers:{code: "ACTIVE_VERSION_CHANGED"|"CONTEXT_CHANGED"|"RECIPIENTS_NOT_CONFIRMED"|"INVALID_STATE";recipientId?:string}[]=[];

@@ -38,4 +38,4 @@ interface SnapshotCommon { changeId: string; contractId: string; proposalRevisio
 export type AnalysisSnapshot = SnapshotCommon & ({ intentType: "API_CONTRACT"; baseContract: ContractDocument; proposedContract: ContractDocument } | { intentType: "REQUIREMENT"; baseContract: string; proposedContract: string });
 export interface AnalysisResult { summary: string; findings: ImpactFinding[]; structuralChanges: StructuralChange[]; coverage: { registeredTaskCount: number; analyzedTaskCount: number; missingInputTaskIds: string[]; repositoryScanned: false } }
 export type ImpactAnalyzer = (snapshot: AnalysisSnapshot, signal: AbortSignal) => Promise<{ model: string; result: AnalysisResult }>;
-export type AuthContext = { projectId: string; actorId: string; demo: boolean } & ({ role: "owner"; actorKind: "human"; agentId: null } | { role: "agent"; actorKind: "agent"; agentId: string });
+export type AuthContext = { projectId: string; actorId: string; demo: boolean } & ({ role: "owner"; actorKind: "human"; agentId: null } | { role: "agent"; actorKind: "agent"; agentId: string; activitySource?: "mcp" | "agent_rest" | "browser_simulated" });

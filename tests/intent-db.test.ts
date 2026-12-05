@@ -10,6 +10,7 @@ import { intentServices } from "../src/server/services/intents";
 import { intentReads } from "../src/server/services/read-model";
 import { seedDemo } from "../src/server/services/demo-seed";
 import { projectWrites } from "../src/server/services/project-writes";
+import { dashboard } from "../src/server/services/dashboard";
 
 const fixtureAnalyzer:ImpactAnalyzer=async s=>({model:"injected-test-double",result:{summary:"Test only",structuralChanges:[],coverage:{registeredTaskCount:0,analyzedTaskCount:0,missingInputTaskIds:[],repositoryScanned:false},findings:s.registeredTasks.map(t=>({taskId:t.id,verdict:t.referencesDeclared?"affected":"no_evidence",severity:"medium",reason:"Fixture only",derivedBy:"ai",evidence:t.referencesDeclared?[{sourceId:t.snippets[0].id,sourceHash:t.snippets[0].sha256,lineStart:1,lineEnd:1,quote:t.snippets[0].text}]:[],suggestedActions:[],questions:[]}))}});
 const owner=():AuthContext=>({role:"owner",actorKind:"human",agentId:null,actorId:randomUUID(),projectId:randomUUID(),demo:true});
@@ -28,6 +29,9 @@ test("migration and policy lifecycle persist across database reopen",async t=>{
   await db.tx(q=>seedDemo(q,other,"user-name-to-full-name",expires()));
   const context=await reads.context(c);
   const contract=context.contracts[0]; assert.equal(contract.type,"REQUIREMENT"); assert.equal(context.tasks.length,4);
+  const snapshot=await dashboard(db).snapshot(c);
+  assert.equal(snapshot.project.approvalPolicy,"manual");
+  assert.deepEqual(snapshot.contracts[0].versions[0].body,{kind:"requirement",contractKey:"posts.delete",statement:"All authenticated users can delete posts."});
   const registry=projectWrites(db);
   const added=await registry.createIntent(other,{type:"REQUIREMENT",key:"export.rules",title:"Export rules",content:"Export reports as CSV."},"create-intent");
   assert.equal((await reads.contract(other,added.id)).active.body,"Export reports as CSV.");
@@ -68,7 +72,15 @@ test("migration and policy lifecycle persist across database reopen",async t=>{
     const blocked=await writes.respond(actor,r.id,{...response,handshake:{...response.handshake,responseStatus:"NEEDS_CLARIFICATION",concerns:["How do administrators authenticate?"]}},"clarify");
     assert.equal(blocked.status,"blocked");
     await assert.rejects(writes.respond(actor,r.id,{action:"resume",expectedRevision:blocked.revision},"resume-too-early"),hasCode("INVALID_STATE"));
-    const ack=await writes.respond(actor,r.id,{...response,expectedRevision:blocked.revision},"ack");
+    const answered=await writes.resolveHandshake(c,r.id,{expectedRevision:blocked.revision,note:"Use the registered administrator role."},`answer-${r.id}`);
+    assert.equal(answered.status,"blocked");
+    const visible=await dashboard(db).detail(c,draft.id);
+    const handoff=visible.recipients.find(x=>x.id===r.id)!;
+    assert.equal(handoff.handshake?.targetVersion,2);
+    assert.equal(handoff.handshake?.alignment,null);
+    assert.ok(handoff.handshake?.humanResolution);
+    assert.ok(visible.activationBlockers.length);
+    const ack=await writes.respond(actor,r.id,{...response,expectedRevision:answered.revision},"ack");
     assert.equal((await writes.drift(actor))[0].status,"SYNCED");
     await assert.rejects(writes.activate(c,draft.id,approval.change.revision,"too-early"),hasCode("RECIPIENTS_NOT_CONFIRMED"));
     const started=await writes.respond(actor,r.id,{action:"start",expectedRevision:ack.revision},"start");

@@ -39,7 +39,7 @@ export function intentServices(db:Database,analyzeImpact?:ImpactAnalyzer) {
       const v=ProposeChangeSchema.parse(input);
       return mutate(db,c,"propose",key,v,async q=>{
         const i=await intent(q,c,v.contractId); validBody(i,v.proposedBody); ensure(i.active_version_id===v.baseVersionId,"ACTIVE_VERSION_CHANGED");
-        const ch=await one<Change>(q,"insert into cg.changes(project_id,contract_id,base_version_id,proposer_id,proposer_agent_id,proposed_body,reason) values($1,$2,$3,$4,$5,$6,$7) returning *",[c.projectId,i.id,v.baseVersionId,c.actorId,c.agentId,canonical(v.proposedBody),v.reason]);
+        const ch=await one<Change>(q,"insert into cg.changes(project_id,contract_id,base_version_id,proposer_id,proposer_agent_id,proposed_body,reason,title) values($1,$2,$3,$4,$5,$6,$7,$8) returning *",[c.projectId,i.id,v.baseVersionId,c.actorId,c.agentId,canonical(v.proposedBody),v.reason,v.title??null]);
         await event(q,c,"change",ch.id,"change.proposed"); return ch;
       });
     },
@@ -98,7 +98,7 @@ export function intentServices(db:Database,analyzeImpact?:ImpactAnalyzer) {
         for(const x of v.excludedFindings){ensure(ids.has(x.taskId)&&!seen.has(x.taskId),"INVALID_INPUT"); seen.add(x.taskId);}
         ensure(a.result.findings.every(f=>f.verdict==="no_evidence"||seen.has(f.taskId)),"INVALID_INPUT","An impact finding is not covered");
         const ver=await one<{id:string}>(q,"insert into cg.contract_versions(project_id,contract_id,type,version_no,parent_version_id,body,body_hash,author_id) select $1,$2,$3,coalesce(max(version_no),0)+1,$4,$5,$6,$7 from cg.contract_versions where contract_id=$2 returning *",[c.projectId,i.id,i.type,ch.base_version_id,canonical(ch.proposed_body),hash(canonical(ch.proposed_body)),ch.proposer_id]);
-        const updated=await one<Change>(q,"update cg.changes set status='approved',revision=revision+1,approved_version_id=$2,approved_analysis_id=$3,approved_context_revision=$4 where id=$1 returning *",[id,ver.id,a.id,p.context_revision]);
+        const updated=await one<Change>(q,"update cg.changes set status='approved',revision=revision+1,approved_version_id=$2,approved_analysis_id=$3,approved_context_revision=$4,approved_at=now() where id=$1 returning *",[id,ver.id,a.id,p.context_revision]);
         const recipients=[];
         for(const r of v.recipientPlan) recipients.push(await one<Recipient>(q,"insert into cg.change_recipients(project_id,change_id,contract_id,target_version_id,agent_id,required,task_ids,request_snapshot) values($1,$2,$3,$4,$5,$6,$7,$8) returning *",[c.projectId,id,i.id,ver.id,r.agentId,r.required,r.taskIds,r.request]));
         await event(q,c,"change",id,"change.approved",{candidateId:ver.id,recipientCount:recipients.length,excludedFindings:v.excludedFindings}); return {change:updated,activeVersionId:i.active_version_id,candidate:ver,recipients};
@@ -123,8 +123,18 @@ export function intentServices(db:Database,analyzeImpact?:ImpactAnalyzer) {
           const allowed={start:["acknowledged"],block:["acknowledged","in_progress"],resume:["blocked"]};
           ensure(allowed[v.action].includes(r.status)&&r.handshake?.responseStatus==="ACCEPTED","INVALID_STATE"); status=v.action==="block"?"blocked":"in_progress";
         }
-        const row=await one<Recipient>(q,"update cg.change_recipients set status=$2,revision=revision+1, handshake=coalesce($3,handshake), handshake_at=case when $3 is not null then now() else handshake_at end, acknowledged_at=case when $3 is not null then coalesce(acknowledged_at,now()) else acknowledged_at end where id=$1 returning *",[id,status,v.action==="acknowledge"?canonical(v.handshake):null]);
+        const row=await one<Recipient>(q,"update cg.change_recipients set status=$2,revision=revision+1, handshake=coalesce($3,handshake), handshake_at=case when $3 is not null then now() else handshake_at end, acknowledged_at=case when $3 is not null then coalesce(acknowledged_at,now()) else acknowledged_at end, activity_source=case when $3 is not null then $4 else activity_source end where id=$1 returning *",[id,status,v.action==="acknowledge"?canonical(v.handshake):null,c.activitySource??"agent_rest"]);
         await event(q,c,"recipient",id,v.action==="acknowledge"?"recipient.handshake":"recipient.responded",{status,...(v.action==="block"?{reason:v.reason}:{})}); return row;
+      });
+    },
+    async resolveHandshake(c:AuthContext,id:string,v:{expectedRevision:number;note:string},key:string) {
+      owner(c);
+      return mutate(db,c,"handshake.resolve",key,{id,v},async q=>{
+        const r=await recipient(q,c,id);
+        ensure((await change(q,c,r.change_id)).status==="approved"&&r.status==="blocked"&&r.handshake?.responseStatus!=="ACCEPTED"&&r.handshake,"INVALID_STATE");
+        expectRevision(r.revision,v.expectedRevision);
+        const row=await one<Recipient>(q,"update cg.change_recipients set revision=revision+1,handshake_resolution=jsonb_build_object('note',$2::text,'resolvedAt',now(),'resolvedBy',$3::uuid) where id=$1 returning *",[id,v.note,c.actorId]);
+        await event(q,c,"recipient",id,"recipient.handshake_answered",{note:v.note}); return row;
       });
     },
     acknowledgeActive(c:AuthContext,id:string,versionId:string,key:string) {
@@ -157,7 +167,7 @@ export function intentServices(db:Database,analyzeImpact?:ImpactAnalyzer) {
       return mutate(db,c,decision,key,{id,v},async q=>{
         const ch=await change(q,c,id); expectRevision(ch.revision,v.expectedRevision);
         ensure((decision==="rejected"?["analyzed"]:["draft","analyzed","approved"]).includes(ch.status),"INVALID_STATE");
-        const row=await one<Change>(q,"update cg.changes set status=$2,revision=revision+1 where id=$1 returning *",[id,decision]);
+        const row=await one<Change>(q,"update cg.changes set status=$2,revision=revision+1,decision_reason=$3 where id=$1 returning *",[id,decision,v.reason]);
         await event(q,c,"change",id,`change.${decision}`,{reason:v.reason}); return row;
       });
     },
@@ -169,7 +179,7 @@ export function intentServices(db:Database,analyzeImpact?:ImpactAnalyzer) {
         ensure(rs.every(r=>r.status!=="blocked"&&(!r.required||r.status==="confirmed"&&r.report_hash&&r.report_hash===r.confirmed_report_hash)),"RECIPIENTS_NOT_CONFIRMED");
         await q.rows("update cg.contracts set active_version_id=$2,revision=revision+1 where id=$1",[i.id,ch.approved_version_id]);
         await q.rows("update cg.projects set context_revision=context_revision+1 where id=$1",[c.projectId]);
-        const row=await one<Change>(q,"update cg.changes set revision=revision+1,status='activated' where id=$1 returning *",[id]);
+        const row=await one<Change>(q,"update cg.changes set revision=revision+1,status='activated',activated_at=now() where id=$1 returning *",[id]);
         await event(q,c,"change",id,"change.activated"); return row;
       });
     },

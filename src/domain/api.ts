@@ -5,7 +5,7 @@ import type { AnalysisResult, AnalysisState, AuthContext, ChangeStatus, IntentCo
 const reason = z.string().trim().min(1).max(4000);
 export const IdempotencyKeySchema = z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/);
 export const RevisionInputSchema = z.strictObject({ expectedRevision: revision });
-export const ProposeChangeSchema = z.strictObject({ contractId: uuid, baseVersionId: uuid, proposedBody: IntentContentSchema, reason });
+export const ProposeChangeSchema = z.strictObject({ contractId: uuid, baseVersionId: uuid, proposedBody: IntentContentSchema, reason, title: z.string().trim().min(1).max(200).optional() });
 export const EditChangeSchema = RevisionInputSchema.extend({ proposedBody: IntentContentSchema, reason });
 export const DecisionSchema = RevisionInputSchema.extend({ reason });
 export const ApproveChangeSchema = RevisionInputSchema.extend({ analysisId: uuid, recipientPlan: z.array(z.strictObject({ agentId: uuid, taskIds: z.array(uuid).min(1).max(12), required: z.boolean(), request: reason })).max(12), excludedFindings: z.array(z.strictObject({ taskId: uuid, reason })).max(12).default([]) });
@@ -20,6 +20,7 @@ export interface IntentDriftDTO { agentId: string; intentId: string; latestVersi
 export const ReportSchema = RevisionInputSchema.extend({ targetContractVersionId: uuid, resolution: z.enum(["adapted", "not_applicable"]), summary: reason, commitRef: z.string().trim().min(1).max(512).optional(), testCommand: reason.optional(), testOutputExcerpt: reason.optional(), changedPaths: z.array(z.string().min(1).max(512)).max(100), limitations: z.array(reason).max(12) });
 export const ConfirmSchema = RevisionInputSchema.extend({ reportHash: digest, note: reason.optional() });
 export const RequestChangesSchema = DecisionSchema.extend({ reportHash: digest });
+export const ResolveHandshakeSchema = RevisionInputSchema.extend({ note: reason });
 export const TaskSchema = z.strictObject({ ownerAgentId: uuid.optional(), title: z.string().trim().min(1).max(200), description: z.string().max(4000), referencesDeclared: z.boolean(), contractRefs: z.array(ContractReferenceSchema).max(24), snippets: z.array(SnippetInputSchema).max(4).refine(xs => new Set(xs.map(x => x.id)).size === xs.length) });
 export const PatchTaskSchema = TaskSchema.partial().extend({ expectedRevision: revision });
 export const RegisterAgentSchema = z.strictObject({ displayName: z.string().trim().min(1).max(120), program: z.string().trim().min(1).max(120), capabilities: z.array(z.string().max(120)).max(30).optional() });
