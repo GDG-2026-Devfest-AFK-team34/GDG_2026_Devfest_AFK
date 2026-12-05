@@ -179,10 +179,17 @@ while true; do
       fi
     } > "$PROMPT_TMP"
 
+    PROV_RC=0
     "$MAIN_REPO/.workflow/scripts/run-provider.sh" \
       "$ROLE" "$SEL_PROV" "$SEL_MODEL" "$SEL_EFFORT" "$FB_MODEL" "$FB_EFFORT" \
-      "$ROLE_PROMPT" "$PROMPT_TMP" "$LOG_FILE"
+      "$ROLE_PROMPT" "$PROMPT_TMP" "$LOG_FILE" || PROV_RC=$?
     rm -f "$PROMPT_TMP"
+
+    if [ "$PROV_RC" -ne 0 ]; then
+      LAST_ERR="Provider invocation exited with status ${PROV_RC}. Check ${LOG_FILE} tail."
+      echo "[$(date +%H:%M:%S)] [${ROLE}] ❌ Provider failed (rc=${PROV_RC}) on attempt ${ATTEMPT}"
+      continue
+    fi
 
     echo "[$(date +%H:%M:%S)] [${ROLE}] 🧪 Running verification gate..."
     if VERIFY_OUT="$(run_verify 2>&1)"; then

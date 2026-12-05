@@ -5,7 +5,7 @@
   "runtime_dir": "/home/pj/dev/GDG_2026_Devfest_AFK/.workflow-runtime",
   "claude_cooldown_seconds": 600,
   "context_budget": {
-    "autocompact": "100k",
+    "autocompact": "auto",
     "max_handoff_lines": 25,
     "max_error_tail_lines": 45,
     "max_context_map_lines": 85
@@ -39,7 +39,7 @@
       },
       "agy": {
         "model": "gemini-4-carbon-high",
-        "effort": "medium"
+        "effort": "high"
       }
     },
     "hard": {

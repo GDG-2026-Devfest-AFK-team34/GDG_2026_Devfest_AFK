@@ -1,0 +1,53 @@
+{
+  "graph_id": "cg-backend-mcp-polish",
+  "title": "CommonGround Backend & MCP Polish + Live API-Mode E2E + feat/mcp Handoff",
+  "nodes": [
+    {
+      "id": "P1",
+      "title": "versionId ContextAck + AI Semantic Alignment + Strict Auto Policy",
+      "role": "engine",
+      "difficulty": "hard",
+      "provider": "claude",
+      "depends_on": [],
+      "task_file": ".workflow/graph/tasks/P1-backend-policy-semantic.md",
+      "merge_required": true
+    },
+    {
+      "id": "P2",
+      "title": "MCP respond_to_change Extension + Client Setup Guide + REQUIREMENT Smoke",
+      "role": "backup-agy",
+      "difficulty": "hard",
+      "provider": "agy",
+      "depends_on": [
+        "P1"
+      ],
+      "task_file": ".workflow/graph/tasks/P2-mcp-handshake-docs.md",
+      "merge_required": true
+    },
+    {
+      "id": "P3",
+      "title": "Live NEXT_PUBLIC_CG_DATA_SOURCE=api Playwright E2E + Full Regression",
+      "role": "qa",
+      "difficulty": "medium",
+      "provider": "claude",
+      "depends_on": [
+        "P1",
+        "P2"
+      ],
+      "task_file": ".workflow/graph/tasks/P3-qa-api-mode-e2e.md",
+      "merge_required": true
+    },
+    {
+      "id": "P4",
+      "title": "Push feat/mcp & feat/backend-mcp + Verified GitHub Issue #1 Handoff",
+      "role": "github",
+      "difficulty": "medium",
+      "provider": "claude",
+      "depends_on": [
+        "P3"
+      ],
+      "task_file": ".workflow/graph/tasks/P4-github-feat-mcp-handoff.md",
+      "merge_required": false
+    }
+  ]
+}
