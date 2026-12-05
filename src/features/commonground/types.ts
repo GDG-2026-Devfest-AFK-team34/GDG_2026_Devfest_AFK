@@ -1,0 +1,215 @@
+/**
+ * 프런트엔드 임시 타입 미러 — docs/development.md 6.2(공통 타입)·10장(REST) 기준.
+ *
+ * CG-01 공용 타입이 확정되면 이 파일의 선언을 공용 타입 import로 교체한다.
+ * 상태 문자열은 이 파일에서만 선언하고 화면별로 중복 선언하지 않는다.
+ */
+
+export type ChangeStatus = "draft" | "analyzed" | "approved" | "activated" | "rejected" | "cancelled";
+export type AnalysisState = "idle" | "running" | "succeeded" | "failed" | "stale";
+export type RecipientStatus = "pending" | "acknowledged" | "in_progress" | "blocked" | "reported" | "confirmed";
+export type ImpactVerdict = "affected" | "possible" | "no_evidence" | "unknown";
+export type ReportResolution = "adapted" | "not_applicable";
+export type RespondAction = "acknowledge" | "start" | "block" | "resume";
+
+/** P0의 작은 내부 규약 형식 (OpenAPI 아님) */
+export interface ContractDocument {
+  contractKey: string;
+  method: string;
+  path: string;
+  description: string;
+  responseSchema: Record<string, unknown>;
+}
+
+export interface SourceSnippet {
+  id: string;
+  path: string;
+  text: string;
+  sha256: string;
+  capturedAt: string;
+}
+
+export interface ContractReference {
+  contractId: string;
+  role: "producer" | "consumer";
+  selectors: string[];
+}
+
+export interface TaskSnapshot {
+  id: string;
+  ownerAgentId: string;
+  title: string;
+  description: string;
+  revision: number;
+  referencesDeclared: boolean;
+  contractRefs: ContractReference[];
+  snippets: SourceSnippet[];
+}
+
+export interface EvidenceCitation {
+  sourceId: string;
+  sourceHash: string;
+  lineStart: number;
+  lineEnd: number;
+  quote: string;
+}
+
+export interface ImpactFinding {
+  taskId: string;
+  verdict: ImpactVerdict;
+  severity: "high" | "medium" | "low";
+  reason: string;
+  evidence: EvidenceCitation[];
+  suggestedActions: string[];
+  questions: string[];
+  derivedBy: "rule" | "ai" | "hybrid";
+}
+
+export interface DiffRow {
+  path: string;
+  before: string | null;
+  after: string | null;
+  kind: "added" | "removed" | "changed";
+}
+
+export interface AnalysisCoverage {
+  registeredTaskCount: number;
+  analyzedTaskCount: number;
+  missingInputTaskIds: string[];
+  repositoryScanned: boolean;
+}
+
+export interface AnalysisDTO {
+  id: string;
+  changeId: string;
+  state: AnalysisState;
+  proposalRevision: number;
+  summary: string;
+  diff: DiffRow[];
+  findings: ImpactFinding[];
+  coverage: AnalysisCoverage;
+  /** fixture 분석은 "fixture-rule". 실제 서버는 모델 정보를 넣는다. */
+  engine: string;
+  error?: { code: string; message: string } | null;
+  startedAt: string;
+  finishedAt: string | null;
+}
+
+export interface ContractVersion {
+  id: string;
+  contractId: string;
+  version: number;
+  body: ContractDocument;
+  createdAt: string;
+  createdByChangeId: string | null;
+}
+
+export interface ContractView {
+  id: string;
+  key: string;
+  name: string;
+  activeVersionId: string;
+  versions: ContractVersion[];
+  lastActivatedAt: string | null;
+}
+
+export interface AgentView {
+  id: string;
+  displayName: string;
+  scope: string;
+  /** 연결되지 않은 데모 역할이면 true */
+  demoRole: boolean;
+  lastExplicitActivityAt: string | null;
+}
+
+export interface RecipientReport {
+  reportHash: string;
+  resolution: ReportResolution;
+  summary: string;
+  changedPaths: string[];
+  limitations: string[];
+  submittedAt: string;
+  /** 예시 응답 재현으로 만든 보고 */
+  simulated: boolean;
+}
+
+export interface RecipientDTO {
+  id: string;
+  changeId: string;
+  agentId: string;
+  taskIds: string[];
+  required: boolean;
+  request: string;
+  status: RecipientStatus;
+  revision: number;
+  acknowledgedAt: string | null;
+  latestReport: RecipientReport | null;
+  confirmedReportHash: string | null;
+  confirmedAt: string | null;
+  reviewNote: string | null;
+  blockedReason: string | null;
+  createdAt: string;
+}
+
+export interface ChangeDTO {
+  id: string;
+  projectId: string;
+  title: string;
+  contractId: string;
+  baseVersionId: string;
+  proposedBody: ContractDocument;
+  reason: string;
+  status: ChangeStatus;
+  revision: number;
+  proposalRevision: number;
+  latestAnalysisId: string | null;
+  approvedVersionId: string | null;
+  createdAt: string;
+  approvedAt: string | null;
+  activatedAt: string | null;
+  decisionReason: string | null;
+}
+
+export interface EventDTO {
+  seq: number;
+  at: string;
+  actor: string;
+  action: string;
+  target: string;
+  result: string;
+  simulated: boolean;
+}
+
+export interface ProjectSnapshot {
+  project: { id: string; name: string; demo: boolean };
+  contracts: ContractView[];
+  tasks: TaskSnapshot[];
+  agents: AgentView[];
+  changes: ChangeDTO[];
+  recipients: RecipientDTO[];
+  contextRevision: number;
+}
+
+export interface ChangeDetail {
+  change: ChangeDTO;
+  analysis: AnalysisDTO | null;
+  recipients: RecipientDTO[];
+  events: EventDTO[];
+}
+
+export interface RecipientPlanItem {
+  agentId: string;
+  taskIds: string[];
+  required: boolean;
+  request: string;
+}
+
+export interface ExcludedFinding {
+  taskId: string;
+  reason: string;
+}
+
+export interface ActivationReadiness {
+  ready: boolean;
+  blockers: string[];
+}
