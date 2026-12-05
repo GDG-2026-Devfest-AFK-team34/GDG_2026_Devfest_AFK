@@ -15,6 +15,33 @@ export type InboxItemStatus =
 
 export type ImpactSeverity = "breaking" | "moderate" | "safe";
 
+/** Which engine produced (or enriched) an analysis. */
+export type AnalysisMode = "gemini" | "hybrid-deterministic";
+
+export type RiskLevel = "critical" | "high" | "medium" | "low";
+
+/** Target audience of a scenario preset (B: user scalability). */
+export type PresetAudience = "dev-team" | "solo-builder" | "pm-non-dev";
+
+export interface DecisionConflict {
+  decisionId: string;
+  decisionTitle: string;
+  decisionVersion: number;
+  rule: string;
+  kind: "conflict" | "related";
+  reason: string;
+  affectedRoles: AgentRole[];
+}
+
+/** Heuristic productivity metrics shown to users (C: productivity impact). */
+export interface ProductivityMetrics {
+  breakingChangesCaught: number;
+  agentsNotified: number;
+  decisionConflicts: number;
+  coordinationMessagesSaved: number;
+  minutesSaved: number;
+}
+
 export interface Agent {
   id: string;
   name: string;
@@ -66,6 +93,16 @@ export interface AgentImpact {
   reason: string;
   suggestedAction: string;
   matchedSignals: string[];
+  /** Engine that produced this impact entry. */
+  analysisMode?: AnalysisMode;
+  /** 0–100 confidence that the severity is correct. */
+  confidence?: number;
+  /** Concrete code/SQL/checklist patch the affected agent can apply. */
+  suggestedPatch?: string;
+  /** Short explanation of why this risk level was chosen. */
+  riskRationale?: string;
+  /** Ordered action checklist (also copied into the inbox item). */
+  checklist?: string[];
 }
 
 export interface InboxItem {
@@ -98,6 +135,20 @@ export interface ChangeProposal {
   approvalStatus: ApprovalStatus;
   analysisMode: "hybrid-local" | "gemini-hybrid";
   createdAt: string;
+  /** Normalized engine mode ("gemini" when Gemini enrichment succeeded). */
+  engineMode?: AnalysisMode;
+  /** Overall 0–100 confidence across non-author impacts. */
+  confidence?: number;
+  riskLevel?: RiskLevel;
+  riskRationale?: string;
+  /** Human-readable structural diff lines (e.g. "name → fullName"). */
+  diffSummary?: string[];
+  decisionConflicts?: DecisionConflict[];
+  /** Non-developer follow-ups (marketing, CS, PM) detected from the change. */
+  stakeholderNotes?: string[];
+  metrics?: ProductivityMetrics;
+  /** Why this engine mode was used (e.g. Gemini fallback reason). Never contains secrets. */
+  analysisNote?: string;
 }
 
 export interface ScenarioPreset {
@@ -110,4 +161,7 @@ export interface ScenarioPreset {
   targetContractId?: string;
   beforeSpec: string;
   afterSpec: string;
+  audience?: PresetAudience;
+  /** One-line description of what the preset demonstrates. */
+  description?: string;
 }
