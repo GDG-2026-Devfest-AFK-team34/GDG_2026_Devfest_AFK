@@ -131,9 +131,21 @@ evidence."
 | `APP_ORIGIN` | yes in production | Exact public origin; owner writes are rejected unless `Origin` matches |
 | `TOKEN_HASH_SECRET` | set it in production | At least 16 characters; keep it identical across deploys and instances, or issued tokens stop resolving. If it is missing the server only logs a warning and uses a development secret that is public in the source |
 
-The impact analyzer is a separate adapter (`ImpactAnalyzer` in `src/server/services/integration.ts`),
-owned by the AI engine. Until it is wired, `analyze_change` and `POST /changes/:id/analyze` answer
-`AI_UNAVAILABLE`.
+| `GEMINI_API_KEY` | for analysis | Provider key for the analysis engine. Without it `analyze_change` and `POST /changes/:id/analyze` answer `AI_UNAVAILABLE` |
+| `GEMINI_MODEL`, `AI_REQUEST_TIMEOUT_MS` | optional | Engine defaults are in `src/server/analysis/gemini.ts` |
+
+The impact analyzer is wired in `src/server/services/integration.ts` through
+`src/server/analysis/impact-analyzer.ts`, an adapter over the analysis engine in `src/server/analysis/`:
+
+- `API_CONTRACT` changes go through the engine's `analyzeImpact` (structural diff, rules, model).
+- `REQUIREMENT` changes are plain text, which the engine's contract parser does not accept. The adapter
+  sends them to the same model with a requirement instruction and checks the answer with the engine's
+  citation validator. The services verify every citation again.
+- The engine supports a subset of JSON Schema keywords. A contract that uses another keyword (for
+  example `format`, as the `user-name-to-full-name` demo contract does) is answered with
+  `UNSUPPORTED_CONTRACT`; the adapter does not strip keywords to make it pass.
+
+The adapter has only been run with a stand-in model. It has never called the real provider.
 
 With `DATABASE_URL` set, the prototype route files under `src/app/api/v1/` forward each request to the
 durable handler (`src/app/api/v1/_lib/durable.ts`), because Next.js prefers a specific route file over
@@ -166,14 +178,15 @@ its own agent token, against `next start` with `DATABASE_URL` pointing at Postgr
 3. The `cg.changes` row has `proposer_agent_id` equal to the Backend agent and `status = draft`.
 
 Not exercised with real clients: approval, inbox delivery, acknowledgement and report. They need a
-successful analysis, and no analyzer is connected. That path is covered by `tests/mcp-durable.test.ts`
+successful analysis, which needs a provider key. That path is covered by `tests/mcp-durable.test.ts`
 with an injected analyzer double.
 
 ## Limitations
 
 - No push or wake-up. Polling only.
-- No real analyzer in this branch (see above), so the HTTP smoke stops at `AI_UNAVAILABLE` and the
-  approval step is covered only by the test with an injected double.
+- The analysis path has not been run against the real provider (no key on the test host), so the HTTP
+  smoke stops at `AI_UNAVAILABLE`. Approval and everything after it are covered by tests with a
+  stand-in model (`tests/analyzer-bridge.test.ts`, `tests/mcp-durable.test.ts`).
 - No endpoint to revoke or rotate a token yet (`cg.credentials.revoked_at` exists and is honoured).
 - Demo projects and their tokens expire after two hours.
 - The web UI has no button for issuing agent tokens; use the REST call above.
