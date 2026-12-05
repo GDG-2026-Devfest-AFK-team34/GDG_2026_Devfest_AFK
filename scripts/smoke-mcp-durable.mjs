@@ -6,7 +6,7 @@
  * owner writes are rejected unless the Origin header matches it.
  * Exercises the real routes: owner demo session (cookie), agent credential
  * issuance, and the MCP endpoint with a Bearer agent token.
- * Impact analysis needs the AI engine adapter; without it the server must
+ * Impact analysis needs a provider key (GEMINI_API_KEY); without one the server must
  * answer AI_UNAVAILABLE rather than a fabricated result, and this script says so.
  */
 const base = (process.argv[2] ?? process.env.BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
@@ -57,7 +57,7 @@ const seen = await rest("GET", `/changes/${change?.id}`);
 check("the owner's browser session sees the agent's proposal (same persisted state)", seen.status === 200 && seen.json?.data?.change?.id === change?.id, `status=${seen.status}`);
 const analyzed = await tool(tokenB, "analyze_change", { changeId: change?.id, expectedRevision: change?.revision });
 if (!analyzed) check("analyze_change returned a result", false);
-else if (analyzed.isError) check("analysis without a connected analyzer fails honestly", analyzed.structuredContent.error.code === "AI_UNAVAILABLE", `code=${analyzed.structuredContent.error.code}`);
+else if (analyzed.isError) check("analysis without a usable provider fails honestly", analyzed.structuredContent.error.code === "AI_UNAVAILABLE", `code=${analyzed.structuredContent.error.code}`);
 else check("analysis succeeded with the connected analyzer", analyzed.structuredContent.data.analysis?.state === "succeeded");
 const inbox = await tool(tokenA, "get_inbox");
 check("client A inbox is readable (empty before owner approval)", inbox?.isError === false && Array.isArray(inbox.structuredContent.data.items));
