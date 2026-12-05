@@ -3,6 +3,7 @@
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 import { assert, check, summarize } from "./lib/runner.mjs";
+import { checkExport } from "./lib/export-check.mjs";
 import {
   TABS, attachErrorWatchers, readStorage, bucketSize, chromeExecutable, firstVisible, newBucket, openTab, sel,
 } from "./lib/harness.mjs";
@@ -156,24 +157,7 @@ try {
   });
 
   // 8. Export button in a judge-like context (no clipboard permission granted)
-  await check("8. AGENTS.md export click raises no uncaught error", async () => {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const p = await ctx.newPage();
-    const local = newBucket();
-    attachErrorWatchers(p, local);
-    await p.goto(BASE_URL, { waitUntil: "networkidle" });
-    const btn = await firstVisible([
-      () => p.getByTestId("export-agents-md"),
-      () => p.getByRole("button", { name: /AGENTS\.md/i }),
-    ], { label: "AGENTS.md export button" });
-    await btn.click();
-    await p.waitForTimeout(800);
-    const label = (await btn.innerText()).trim();
-    await ctx.close();
-    assert(local.pageErrors.length === 0, `uncaught: ${local.pageErrors[0]}`);
-    assert(local.console.length === 0, `console error: ${local.console[0]}`);
-    return `button label after click: "${label}"`;
-  });
+  await check("8. AGENTS.md export: no uncaught error + real content", () => checkExport(browser, BASE_URL));
 
   // 7. Responsive screenshots
   mkdirSync(ARTIFACTS, { recursive: true });

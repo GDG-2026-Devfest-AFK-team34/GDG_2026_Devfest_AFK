@@ -4,8 +4,12 @@ import { mkdirSync, writeFileSync } from "node:fs";
 // Confirmed src/ bugs QA cannot fix (src/** is not QA-owned). They print as XFAIL and do not fail the
 // run; STRICT=1 makes them fail. When one starts passing it prints XPASS: delete its entry here.
 // Details + verified patch: docs/QA_RUBRIC_REPORT.md.
+// `match` must fit the exact failure message of the known bug; any other failure in that check is a FAIL.
 export const KNOWN_BUGS = {
-  "6a": "BUG-1 CommonGroundWorkspace.tsx:117 save effect overwrites localStorage before load",
+  "6a": {
+    reason: "BUG-1 CommonGroundWorkspace.tsx:117 save effect overwrites localStorage before load",
+    match: /^localStorage overwritten with seed state on reload/,
+  },
 };
 const STRICT = process.env.STRICT === "1";
 
@@ -21,8 +25,9 @@ export async function check(name, fn) {
       detail: known ? `${detail ?? ""} — now fixed: remove "${id}" from KNOWN_BUGS` : detail ?? "", ms: Date.now() - t0 });
   } catch (err) {
     const msg = String(err?.message ?? err).split("\n")[0];
-    results.push({ name, ok: Boolean(known), status: known ? "XFAIL" : "FAIL",
-      detail: known ? `${msg} [known: ${known}]` : msg, ms: Date.now() - t0 });
+    const expected = Boolean(known && known.match.test(msg));
+    results.push({ name, ok: expected, status: expected ? "XFAIL" : "FAIL",
+      detail: expected ? `${msg} [known: ${known.reason}]` : msg, ms: Date.now() - t0 });
   }
 }
 

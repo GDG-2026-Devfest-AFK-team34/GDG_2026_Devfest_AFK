@@ -17,7 +17,7 @@ It prints `XFAIL` while broken and `XPASS` once fixed; then delete the entry. Ag
 | 5 | Inbox "수정 & 검증 완료 보고" → Dashboard "최종 승인" → Impact badge "최종 승인됨" | PASS |
 | 6a | localStorage survives `page.reload()` | **FAIL** |
 | 6b | Reset (초기화) restores seed state | PASS |
-| 8 | AGENTS.md export click: no uncaught error | PASS |
+| 8 | AGENTS.md export: no error without clipboard permission; exported text is AGENTS.md | PASS |
 | 7 | Desktop 1440×900 / Mobile 390×844: no horizontal overflow, screenshots | PASS |
 | 0 | 0 console errors, 0 page errors, 0 failed `/api/` calls | PASS |
 
