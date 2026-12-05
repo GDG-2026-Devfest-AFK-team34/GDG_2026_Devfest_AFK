@@ -1,12 +1,13 @@
 /**
  * Stateless Remote MCP Endpoint (`/api/mcp`, CG-09 / MCP-01 / INV-01 / INV-09).
  *
- * - `GET /api/mcp`: Public discovery metadata (12 agent tools, Bearer scheme, Antigravity snippet).
+ * - `GET /api/mcp`: Public discovery metadata (agent tools of the active backend, Bearer scheme, Antigravity snippet).
  * - `POST /api/mcp`: JSON-RPC 2.0 (`initialize`, `notifications/initialized`, `ping`,
  *   `tools/list`, `tools/call`).
- * - `tools/call` strictly enforces `Authorization: Bearer <AGENT_TOKEN>` via
- *   `resolveAgentBearerAuth(request)` and directly invokes `src/server/services/*`
- *   via `handleMcpToolCall` (never HTTP-calls `/api/v1/*`, never exposes owner actions).
+ * - `tools/call` strictly enforces `Authorization: Bearer <AGENT_TOKEN>` and invokes the services
+ *   directly (never HTTP-calls `/api/v1/*`, never exposes owner actions). With `DATABASE_URL`:
+ *   `resolveDurableMcpContext` + `callDurableMcpTool` on the Postgres-backed services (11 tools).
+ *   Without it: `resolveAgentBearerAuth` + `handleMcpToolCall` on the in-memory prototype (12 tools).
  */
 
 import { randomUUID } from "node:crypto";
@@ -20,6 +21,14 @@ import {
   MCP_PROTOCOL_VERSION,
   MCP_SERVER_INFO,
 } from "@/server/mcp";
+import {
+  callDurableMcpTool,
+  durableMcpEnabled,
+  DURABLE_MCP_INSTRUCTIONS,
+  DURABLE_MCP_TOOLS,
+  resolveDurableMcpContext,
+  toMcpError,
+} from "@/server/mcp/durable";
 
 type RpcId = string | number | null;
 
@@ -108,8 +117,9 @@ export async function GET(request: Request) {
     {
       server: MCP_SERVER_INFO,
       protocolVersion: MCP_PROTOCOL_VERSION,
-      toolCount: MCP_AGENT_TOOLS.length,
-      tools: MCP_AGENT_TOOLS,
+      backend: durableMcpEnabled() ? "durable-postgres" : "in-memory-prototype",
+      toolCount: (durableMcpEnabled() ? DURABLE_MCP_TOOLS : MCP_AGENT_TOOLS).length,
+      tools: durableMcpEnabled() ? DURABLE_MCP_TOOLS : MCP_AGENT_TOOLS,
       authScheme: "Bearer <AGENT_TOKEN>",
       ownerActionsExposed: false,
       antigravitySetup: {
@@ -173,7 +183,7 @@ export async function POST(request: Request) {
           protocolVersion: MCP_PROTOCOL_VERSION,
           capabilities: { tools: { listChanged: false } },
           serverInfo: MCP_SERVER_INFO,
-          instructions: MCP_INSTRUCTIONS,
+          instructions: durableMcpEnabled() ? DURABLE_MCP_INSTRUCTIONS : MCP_INSTRUCTIONS,
         },
         requestId,
       );
@@ -185,9 +195,27 @@ export async function POST(request: Request) {
       return rpcResult(id, {}, requestId);
 
     case "tools/list":
-      return rpcResult(id, { tools: MCP_AGENT_TOOLS }, requestId);
+      return rpcResult(id, { tools: durableMcpEnabled() ? DURABLE_MCP_TOOLS : MCP_AGENT_TOOLS }, requestId);
 
     case "tools/call": {
+      if (durableMcpEnabled()) {
+        if (!isPlainObject(params) || typeof params.name !== "string" || !params.name.trim()) {
+          return rpcError(id, -32602, 'Invalid params: "params.name" must be a non-empty tool name string.', requestId, { status: 400 });
+        }
+        let ctx;
+        try {
+          ctx = await resolveDurableMcpContext(request);
+        } catch (err) {
+          const e = toMcpError(err);
+          return rpcError(id, -32001, e.message, requestId, {
+            status: e.status,
+            data: { code: e.code, retryable: e.status >= 500 },
+            headers: e.status === 401 ? { "WWW-Authenticate": 'Bearer realm="commonground-mcp"' } : undefined,
+          });
+        }
+        return rpcResult(id, await callDurableMcpTool(ctx, params.name, params.arguments), requestId);
+      }
+
       let agentCtx;
       try {
         agentCtx = await resolveAgentBearerAuth(request);

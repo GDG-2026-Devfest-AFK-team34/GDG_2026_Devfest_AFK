@@ -46,7 +46,15 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export const httpClient: CommonGroundClient = {
   source: "api",
-  createDemoProject: (scenarioKey) => call("POST", "/demo/session", { scenarioKey }),
+  createDemoProject: async (scenarioKey) => {
+    const keys: Record<string, string> = {"post-delete-permission":"post-delete-policy","user-fullname":"user-name-to-full-name","order-amount-unit":"amount-unit"};
+    const out = await call<{projectId:string;proposal?:{contractId:string;proposedBody:IntentBody|string;reason:string};context?:{contracts:{id:string;key:string}[]}}>("POST", "/demo/session", { scenarioKey: keys[scenarioKey] ?? scenarioKey });
+    if (!out.proposal) return {projectId:out.projectId};
+    const {contractId, proposedBody, reason}=out.proposal;
+    const key=out.context?.contracts.find(i=>i.id===contractId)?.key;
+    if (typeof proposedBody==="string" && !key) throw new ApiError("BAD_RESPONSE", "서버 응답에 요구사항 식별자가 없습니다.", 500, false);
+    return {projectId:out.projectId,proposal:{contractId,reason,proposedBody:typeof proposedBody==="string"?{kind:"requirement",contractKey:key!,statement:proposedBody}:proposedBody}};
+  },
   getSnapshot: (projectId) => call<ProjectSnapshot>("GET", `/projects/${encodeURIComponent(projectId)}/context`),
   getChange: (changeId) => call<ChangeDetail>("GET", `/changes/${encodeURIComponent(changeId)}`),
   propose: (input: ProposeInput) =>

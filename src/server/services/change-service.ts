@@ -39,7 +39,7 @@ import {
   enforceAnalysisInputLimits,
   executeHybridAnalysisPipeline,
   validateIntentDocument,
-} from "@/server/analysis";
+} from "@/server/analysis-prototype";
 import {
   appendAuditEvent,
   findAgentById,

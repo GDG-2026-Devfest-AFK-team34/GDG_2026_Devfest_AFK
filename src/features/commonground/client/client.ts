@@ -53,7 +53,7 @@ export interface ApproveInput {
  */
 export interface CommonGroundClient {
   readonly source: DataSource;
-  createDemoProject(scenarioKey: string): Promise<{ projectId: string }>;
+  createDemoProject(scenarioKey: string): Promise<{ projectId: string; proposal?: { contractId: string; proposedBody: IntentBody; reason: string } }>;
   getSnapshot(projectId: string): Promise<ProjectSnapshot>;
   getChange(changeId: string): Promise<ChangeDetail>;
   propose(input: ProposeInput): Promise<ChangeDTO>;

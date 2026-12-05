@@ -29,7 +29,7 @@ import {
   type RespondAction,
 } from "@/domain";
 import { requireAgent, requireOwner } from "@/server/auth";
-import { evaluateHandshakeAlignment } from "@/server/analysis";
+import { evaluateHandshakeAlignment } from "@/server/analysis-prototype";
 import {
   appendAuditEvent,
   findAgentById,
