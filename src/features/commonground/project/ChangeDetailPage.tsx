@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { AgentImpactMap } from "@/components/cg/AgentImpactMap";
 import { DecisionPanel } from "@/components/cg/DecisionPanel";
-import { DiffTable } from "@/components/cg/DiffTable";
+import { ContextDrift } from "@/components/cg/ContextDrift";
+import { IntentDiffView } from "@/components/cg/IntentDiff";
 import { EventList } from "@/components/cg/EventList";
 import { ImpactList } from "@/components/cg/ImpactList";
 import { RecipientPlanEditor, buildPlan, defaultPlan, type PlanRow } from "@/components/cg/RecipientPlanEditor";
@@ -67,6 +68,8 @@ export default function ChangeDetailPage({ changeId }: { changeId: string }) {
     requestChanges: (r, reason) => act("request", () => client.requestChanges(r.id, r.revision, reason)),
     simulateRespond: client.simulateRespond ? (r, a) => act("sim", () => client.simulateRespond!(r.id, a)) : undefined,
     simulateReport: client.simulateReport ? (r) => act("sim", () => client.simulateReport!(r.id)) : undefined,
+    simulateHandshake: client.simulateHandshake ? (r) => act("sim", () => client.simulateHandshake!(r.id)) : undefined,
+    resolveHandshake: (r, note) => act("resolve", () => client.resolveHandshake(r.id, r.revision, note)),
   };
 
   const approveSlot = analysis?.state === "succeeded" && !stale && plan ? (
@@ -100,7 +103,7 @@ export default function ChangeDetailPage({ changeId }: { changeId: string }) {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-4">
-          <Card title="변경 내용">{analysis ? <DiffTable rows={analysis.diff} reason={change.reason} /> : <p className="text-sm text-cg-muted">분석 전입니다.</p>}</Card>
+          <Card title="변경 내용 (Intent Diff)">{analysis ? <IntentDiffView base={base?.body} proposed={change.proposedBody} rows={analysis.diff} reason={change.reason} baseLabel={`기준 v${base?.version ?? "?"}`} /> : <p className="text-sm text-cg-muted">분석 전입니다.</p>}</Card>
           {analysis?.state === "succeeded" && (
             <Card title="영향과 근거">
               <div className="mb-4"><AgentImpactMap contractLabel={contract?.key ?? ""} findings={analysis.findings} tasks={snapshot.tasks} agents={snapshot.agents} recipients={recipients} /></div>
@@ -112,6 +115,7 @@ export default function ChangeDetailPage({ changeId }: { changeId: string }) {
           <DecisionPanel detail={detail} recipients={recipients} readiness={readiness} approveSlot={approveSlot} busy={busy}
             onReject={(reason) => act("reject", () => client.reject(changeId, change.revision, reason))}
             onActivate={() => act("activate", () => client.activate(changeId, change.revision))} />
+          {recipients.length > 0 && <Card title="컨텍스트 상태 (Context Drift)"><ContextDrift snapshot={snapshot} intentId={change.contractId} compact /></Card>}
         </div>
       </div>
 

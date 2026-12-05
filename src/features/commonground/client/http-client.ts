@@ -1,5 +1,5 @@
 import { ApiError, type ApproveInput, type CommonGroundClient, type ProposeInput } from "./client";
-import type { ActivationReadiness, ChangeDetail, ChangeDTO, ContractDocument, ProjectSnapshot, RecipientDTO } from "../types";
+import type { ActivationReadiness, ChangeDetail, ChangeDTO, IntentBody, ProjectSnapshot, RecipientDTO } from "../types";
 
 const BASE = (process.env.NEXT_PUBLIC_CG_API_BASE ?? "") + "/api/v1";
 
@@ -57,7 +57,7 @@ export const httpClient: CommonGroundClient = {
       reason: input.reason,
       title: input.title,
     }),
-  updateProposal: (changeId, expectedRevision, proposedBody: ContractDocument, reason) =>
+  updateProposal: (changeId, expectedRevision, proposedBody: IntentBody, reason) =>
     call<ChangeDTO>("PATCH", `/changes/${encodeURIComponent(changeId)}`, { expectedRevision, proposedBody, reason }),
   analyze: (changeId, expectedRevision) => call<ChangeDetail>("POST", `/changes/${encodeURIComponent(changeId)}/analyze`, { expectedRevision }),
   approve: (input: ApproveInput) =>
@@ -74,4 +74,8 @@ export const httpClient: CommonGroundClient = {
     call<RecipientDTO>("POST", `/recipients/${encodeURIComponent(recipientId)}/confirm`, { expectedRevision, reportHash, note }),
   requestChanges: (recipientId, expectedRevision, reason) =>
     call<RecipientDTO>("POST", `/recipients/${encodeURIComponent(recipientId)}/request-changes`, { expectedRevision, reason }),
+  // 백엔드 미정 엔드포인트 (HANDOFF.md 참고). 자동 정책 실행은 서버가 담당한다.
+  setApprovalPolicy: (projectId, approvalPolicy) => call<void>("PATCH", `/projects/${encodeURIComponent(projectId)}/settings`, { approvalPolicy }),
+  resolveHandshake: (recipientId, expectedRevision, note) =>
+    call<RecipientDTO>("POST", `/recipients/${encodeURIComponent(recipientId)}/handshake/resolve`, { expectedRevision, note }),
 };

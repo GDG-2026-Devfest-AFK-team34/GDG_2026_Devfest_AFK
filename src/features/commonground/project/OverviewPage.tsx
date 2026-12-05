@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { ContextDrift } from "@/components/cg/ContextDrift";
 import { Badge, Card, EmptyState, KeyValue } from "@/components/cg/ui";
+import { INTENT_TYPE_LABEL, intentType } from "../intent";
+import { AttentionList, collectAttention } from "./AttentionList";
 import { CHANGE_STATUS, formatDateTime, RECIPIENT_STATUS } from "../labels";
 import type { ChangeDTO, ProjectSnapshot } from "../types";
 import { useProject } from "./ProjectContext";
@@ -47,25 +50,32 @@ export default function OverviewPage() {
   const toReview = snapshot.changes.filter((c) => c.status === "draft" || c.status === "analyzed").length;
   const waiting = snapshot.recipients.filter((r) => ["pending", "acknowledged", "in_progress", "blocked"].includes(r.status) && snapshot.changes.find((c) => c.id === r.changeId)?.status === "approved").length;
   const confirmWait = snapshot.recipients.filter((r) => r.status === "reported").length;
+  const attention = collectAttention(snapshot).length;
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-cg-navy">프로젝트 개요</h1>
+        <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold text-cg-navy">프로젝트 개요
+          <Badge tone={snapshot.project.approvalPolicy === "auto" ? "teal" : "neutral"}>{snapshot.project.approvalPolicy === "auto" ? "자동 진행 · 예외만 사람 확인" : "사람 승인"}</Badge></h1>
         <div className="mt-2 flex flex-wrap gap-2 text-sm">
           {snapshot.contracts.map((c) => {
             const v = c.versions.find((x) => x.id === c.activeVersionId);
-            return <span key={c.id} className="rounded-lg border border-cg-border bg-white px-2 py-1"><span className="cg-mono">{c.key}</span> <Badge tone="success">적용 중 v{v?.version}</Badge> <span className="text-xs text-cg-muted">마지막 활성화 {formatDateTime(c.lastActivatedAt)}</span></span>;
+            return <span key={c.id} className="rounded-lg border border-cg-border bg-white px-2 py-1"><Badge tone={intentType(c) === "REQUIREMENT" ? "navy" : "neutral"}>{INTENT_TYPE_LABEL[intentType(c)]}</Badge> <span className="cg-mono">{c.key}</span> <Badge tone="success">적용 중 v{v?.version}</Badge> <span className="text-xs text-cg-muted">마지막 활성화 {formatDateTime(c.lastActivatedAt)}</span></span>;
           })}
         </div>
       </div>
       <Card>
-        <dl className="grid grid-cols-3 gap-3">
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <KeyValue label="사람 확인 필요">{attention}</KeyValue>
           <KeyValue label="검토할 변경">{toReview}</KeyValue>
           <KeyValue label="응답 대기">{waiting}</KeyValue>
           <KeyValue label="담당자 확인 대기">{confirmWait}</KeyValue>
         </dl>
         {snapshot.agents.length === 0 && <p className="mt-3 text-sm text-cg-warning">등록된 소비자 0개 · 영향 범위를 확인할 수 없습니다</p>}
       </Card>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title="사람 확인 필요"><AttentionList snapshot={snapshot} /></Card>
+        <Card title="에이전트 컨텍스트 상태 (Context Drift)"><ContextDrift snapshot={snapshot} compact /></Card>
+      </div>
       <Card title="변경 목록"><ChangesTable snapshot={snapshot} /></Card>
     </div>
   );

@@ -3,15 +3,17 @@
 import Link from "next/link";
 import { CheckCircle2, Play, Send, Sparkles } from "lucide-react";
 import { AgentImpactMap } from "@/components/cg/AgentImpactMap";
-import { ChangeEditor, parseContract } from "@/components/cg/ChangeEditor";
+import { ChangeEditor } from "@/components/cg/ChangeEditor";
+import { ContextDrift } from "@/components/cg/ContextDrift";
+import { IntentDiffView } from "@/components/cg/IntentDiff";
 import { DataSourceBanner } from "@/components/cg/DataSourceBanner";
-import { DiffTable } from "@/components/cg/DiffTable";
 import { ImpactList } from "@/components/cg/ImpactList";
 import { TopBar } from "@/components/cg/ProjectShell";
 import { RecipientPlanEditor } from "@/components/cg/RecipientPlanEditor";
 import { Badge, Button, Card, InlineError } from "@/components/cg/ui";
 import { errorMessage } from "../client";
 import { useElapsed } from "../hooks";
+import { INTENT_TYPE_LABEL, intentType, isRequirement, parseIntentText } from "../intent";
 import { formatTime, RECIPIENT_STATUS, shortId } from "../labels";
 import { SCENARIOS } from "../fixtures/scenarios";
 import { useDemoFlow } from "./useDemoFlow";
@@ -40,7 +42,8 @@ export default function DemoFlow() {
   const f = useDemoFlow();
   const elapsed = useElapsed(f.busy === "analyze");
   const err = f.error ? errorMessage(f.error.err) : null;
-  const parsedOk = !!parseContract(f.proposedText).value;
+  const parsedOk = !!parseIntentText(f.activeVersion?.body ?? null, f.proposedText).value;
+  const req = isRequirement(f.activeVersion?.body);
   const recipients = f.approved?.recipients ?? [];
   const agentName = (id: string) => f.snapshot?.agents.find((a) => a.id === id)?.displayName ?? id;
 
@@ -51,7 +54,7 @@ export default function DemoFlow() {
       <main className="mx-auto max-w-[1120px] space-y-4 px-4 py-5">
         <div>
           <h1 className="text-2xl font-bold text-cg-navy sm:text-[28px]">변경 영향 체험</h1>
-          <p className="mt-1 text-sm text-cg-muted">공유 계약 변경을 제안하고, 영향받는 작업과 근거를 확인한 뒤, 검토한 대상에게 변경 요청을 등록합니다.</p>
+          <p className="mt-1 text-sm text-cg-muted">개발 의도(요구사항·API 계약) 변경을 제안하고, 영향받는 작업과 근거를 확인한 뒤, 검토한 대상에게 변경 요청을 등록합니다. Git은 코드를, CommonGround는 의도를 동기화합니다.</p>
         </div>
         <Stepper step={f.step} done={!!f.approved} />
 
@@ -67,14 +70,25 @@ export default function DemoFlow() {
                 </button>
               ))}
             </div>
+            <div className="mb-4" role="group" aria-label="진행 방식">
+              <p className="mb-1 text-sm font-semibold text-cg-navy">진행 방식</p>
+              <div className="flex flex-wrap gap-2">
+                {([["manual", "사람 승인", "승인·보고 확인·활성화를 사람이 수행"], ["auto", "자동 진행", "정책이 처리하고 확인 요청·이의·오해 가능성만 사람에게"]] as const).map(([k, label, hint]) => (
+                  <button key={k} type="button" aria-pressed={f.policy === k} onClick={() => f.setPolicy(k)} data-testid={`policy-${k}`}
+                    className={`min-h-11 rounded-lg border px-3 py-1 text-left text-sm ${f.policy === k ? "border-cg-teal bg-cg-teal-soft text-cg-teal" : "border-cg-border bg-white text-cg-muted"}`}>
+                    <b>{label}</b><span className="block text-xs">{hint}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
             <Button variant="primary" busy={f.busy === "load"} onClick={f.loadExample} data-testid="demo-load">
               <Play className="h-4 w-4" aria-hidden />예시 프로젝트로 체험
             </Button>
             {err && f.error?.step === "load" && <div className="mt-3"><InlineError title={err.title} detail={err.detail} onRetry={f.loadExample} /></div>}
           </Card>
         ) : (
-          <Card title="1. 현재 계약과 변경안" actions={<Badge tone="success">예시 불러옴</Badge>}>
-            <ChangeEditor currentText={f.currentText} currentVersion={f.activeVersion?.version ?? 1} proposedText={f.proposedText} reason={f.reason}
+          <Card title={`1. 현재 ${req ? "요구사항" : "계약"}과 변경안`} actions={<span className="flex gap-1"><Badge tone={req ? "navy" : "neutral"}>{INTENT_TYPE_LABEL[intentType(f.contract)]}</Badge><Badge tone="success">예시 불러옴</Badge></span>}>
+            <ChangeEditor baseBody={f.activeVersion?.body ?? null} currentText={f.currentText} currentVersion={f.activeVersion?.version ?? 1} proposedText={f.proposedText} reason={f.reason}
               onProposedChange={f.setProposedText} onReasonChange={f.setReason} disabled={!!f.approved || f.busy !== null} />
             <details className="mt-3 text-sm">
               <summary className="cursor-pointer font-semibold text-cg-navy">등록된 작업 {f.snapshot.tasks.length}개 보기 (연결되지 않은 데모 역할)</summary>
@@ -106,7 +120,8 @@ export default function DemoFlow() {
               <div className={`mt-4 space-y-5 ${f.stale ? "opacity-50" : ""}`}>
                 <section><h3 className="mb-2 font-semibold text-cg-navy">영향받는 에이전트</h3>
                   <AgentImpactMap contractLabel={f.contract?.key ?? ""} findings={f.analysis.findings} tasks={f.snapshot.tasks} agents={f.snapshot.agents} recipients={recipients} /></section>
-                <section><h3 className="mb-2 font-semibold text-cg-navy">구조 변경</h3><DiffTable rows={f.analysis.diff} reason={f.change?.reason} /></section>
+                <section><h3 className="mb-2 font-semibold text-cg-navy">{req ? "의도 변경 (Intent Diff)" : "구조 변경"}</h3>
+                  <IntentDiffView base={f.activeVersion?.body} proposed={f.change?.proposedBody ?? f.activeVersion!.body} rows={f.analysis.diff} reason={f.change?.reason} baseLabel={`적용 중 v${f.activeVersion?.version ?? 1}`} /></section>
                 <section><h3 className="mb-2 font-semibold text-cg-navy">작업별 영향과 근거</h3><ImpactList analysis={f.analysis} tasks={f.snapshot.tasks} agents={f.snapshot.agents} /></section>
               </div>
             )}
@@ -134,7 +149,7 @@ export default function DemoFlow() {
                 <div className="flex items-start gap-2 rounded-lg border border-cg-success/40 bg-cg-success-soft p-3 text-cg-success">
                   <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
                   <div>
-                    <p className="font-bold">승인 완료 · 확인 요청 {recipients.length}개 생성 · 적용 중인 계약 v{f.activeVersion?.version ?? 1} 유지</p>
+                    <p className="font-bold">{f.approved.change.decidedBy === "auto_policy" ? "자동 정책으로 승인" : "승인 완료"} · 확인 요청 {recipients.length}개 생성 · 적용 중인 계약 v{f.activeVersion?.version ?? 1} 유지</p>
                     <p className="cg-mono text-xs">변경 ID {shortId(f.approved.change.id)} · {formatTime(f.approved.change.approvedAt)} · {f.client.source === "api" ? "서버 저장" : "브라우저 fixture 저장"}</p>
                   </div>
                 </div>
@@ -146,8 +161,13 @@ export default function DemoFlow() {
                     </li>
                   ))}
                 </ul>
+                <div>
+                  <h3 className="mb-2 font-semibold text-cg-navy">영향받는 에이전트의 컨텍스트 상태</h3>
+                  <ContextDrift snapshot={f.snapshot} intentId={f.contract?.id} compact />
+                  <p className="mt-1 text-xs text-cg-muted">승인된 새 버전을 아직 확인하지 않은 에이전트는 STALE 또는 UNKNOWN입니다. 에이전트가 MCP(respond_to_change)로 버전을 확인하고 이해 내용을 제출해야 SYNCED가 됩니다.</p>
+                </div>
                 <Link href={`/projects/${f.approved.change.projectId}/changes/${f.approved.change.id}`} className="inline-flex min-h-11 items-center rounded-lg border border-cg-teal px-4 text-sm font-semibold text-cg-teal hover:bg-cg-teal-soft" data-testid="demo-open-change">
-                  변경 상세에서 수신·보고·확인 이어가기 →
+                  변경 상세에서 확인·이해 내용·보고·사람 확인 이어가기 →
                 </Link>
               </div>
             )}

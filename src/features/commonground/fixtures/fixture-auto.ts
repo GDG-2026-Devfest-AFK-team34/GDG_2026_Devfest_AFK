@@ -1,0 +1,67 @@
+/**
+ * 개발용 fixture — 자동 진행 정책(approvalPolicy = "auto") 재현.
+ * 팀 결정(2026-12-05): 매번 사람 2단계 승인은 병목이므로 자동 진행, 예외만 사람에게.
+ *
+ * - 분석 성공 → 영향 대상(연관 미발견 제외)에게 자동 승인·요청 등록
+ * - 이해 내용 ALIGNED + 수락 + 결과 보고 → 자동 보고 확인
+ * - 필수 보고가 모두 확인되면 → 자동 활성화
+ * - 확인 요청·이의·오해 가능성·차단은 자동 진행을 멈추고 사람에게 넘긴다.
+ * 모든 자동 처리는 decidedBy/confirmedBy/activatedBy = "auto_policy"로 기록한다.
+ * 실제 서비스에서는 서버가 같은 정책을 실행한다 (클라이언트에서 정책을 우회하지 않음).
+ */
+import type { CommonGroundClient } from "../client/client";
+import { handshakeNeedsHuman } from "../intent";
+import type { ChangeDetail, ImpactFinding, RecipientDTO, RecipientPlanItem, TaskSnapshot } from "../types";
+
+function autoPlan(findings: ImpactFinding[], tasks: TaskSnapshot[]): RecipientPlanItem[] {
+  const byAgent = new Map<string, string[]>();
+  for (const f of findings.filter((x) => x.verdict !== "no_evidence")) {
+    const owner = tasks.find((t) => t.id === f.taskId)?.ownerAgentId;
+    if (owner) byAgent.set(owner, [...(byAgent.get(owner) ?? []), f.taskId]);
+  }
+  return [...byAgent].map(([agentId, taskIds]) => ({
+    agentId, taskIds, required: true,
+    request: `${taskIds.map((id) => tasks.find((t) => t.id === id)?.title ?? id).join(", ")}: 바뀐 의도를 확인하고 이해 내용·적용 계획을 제출한 뒤 결과를 보고해 주세요.`,
+  }));
+}
+
+export function withAutoPolicy(base: CommonGroundClient): CommonGroundClient {
+  const isAuto = async (projectId: string) => (await base.getSnapshot(projectId)).project.approvalPolicy === "auto";
+
+  async function tryActivate(changeId: string): Promise<void> {
+    const d = await base.getChange(changeId);
+    if (d.change.status !== "approved" || !(await isAuto(d.change.projectId))) return;
+    if ((await base.getActivationReadiness(changeId)).ready) await base.activate(changeId, d.change.revision, "auto_policy");
+  }
+
+  async function tryConfirm(r: RecipientDTO): Promise<RecipientDTO> {
+    const hs = r.handshake;
+    const d = await base.getChange(r.changeId);
+    if (!(await isAuto(d.change.projectId))) return r;
+    const ok = r.status === "reported" && r.latestReport && hs && hs.responseStatus === "ACCEPTED" && hs.alignment?.verdict === "ALIGNED" && !handshakeNeedsHuman(hs);
+    if (!ok) return r;
+    const confirmed = await base.confirm(r.id, r.revision, r.latestReport!.reportHash, "자동 정책: 이해 일치(ALIGNED)·수락·결과 보고 확인", "auto_policy");
+    await tryActivate(r.changeId);
+    return confirmed;
+  }
+
+  return {
+    ...base,
+    async analyze(changeId, expectedRevision): Promise<ChangeDetail> {
+      const d = await base.analyze(changeId, expectedRevision);
+      if (d.analysis?.state !== "succeeded" || d.change.status !== "analyzed" || !(await isAuto(d.change.projectId))) return d;
+      const snap = await base.getSnapshot(d.change.projectId);
+      return base.approve({ changeId, analysisId: d.analysis.id, expectedRevision: d.change.revision, recipientPlan: autoPlan(d.analysis.findings, snap.tasks), excludedFindings: [], decidedBy: "auto_policy" });
+    },
+    async confirm(recipientId, expectedRevision, reportHash, note, by) {
+      const r = await base.confirm(recipientId, expectedRevision, reportHash, note, by);
+      await tryActivate(r.changeId);
+      return r;
+    },
+    async resolveHandshake(recipientId, expectedRevision, note) {
+      return tryConfirm(await base.resolveHandshake(recipientId, expectedRevision, note));
+    },
+    simulateHandshake: base.simulateHandshake && (async (id) => tryConfirm(await base.simulateHandshake!(id))),
+    simulateReport: base.simulateReport && (async (id) => tryConfirm(await base.simulateReport!(id))),
+  };
+}

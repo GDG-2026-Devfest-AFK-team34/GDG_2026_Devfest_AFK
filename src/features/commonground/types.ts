@@ -5,12 +5,22 @@
  * 상태 문자열은 이 파일에서만 선언하고 화면별로 중복 선언하지 않는다.
  */
 
+import type { ContextAck, HandshakeDTO } from "./types-handshake";
+export * from "./types-handshake";
+
+/** manual: 사람이 승인·확인·활성화 / auto: 정책이 처리하고 예외만 사람에게 */
+export type ApprovalPolicy = "manual" | "auto";
+export type DecidedBy = "human" | "auto_policy";
+
 export type ChangeStatus = "draft" | "analyzed" | "approved" | "activated" | "rejected" | "cancelled";
 export type AnalysisState = "idle" | "running" | "succeeded" | "failed" | "stale";
 export type RecipientStatus = "pending" | "acknowledged" | "in_progress" | "blocked" | "reported" | "confirmed";
 export type ImpactVerdict = "affected" | "possible" | "no_evidence" | "unknown";
 export type ReportResolution = "adapted" | "not_applicable";
 export type RespondAction = "acknowledge" | "start" | "block" | "resume";
+
+/** 개발 의도 종류 — API 계약은 의도의 한 종류다 (Product Direction Update §2) */
+export type IntentType = "API_CONTRACT" | "REQUIREMENT";
 
 /** P0의 작은 내부 규약 형식 (OpenAPI 아님) */
 export interface ContractDocument {
@@ -20,6 +30,17 @@ export interface ContractDocument {
   description: string;
   responseSchema: Record<string, unknown>;
 }
+
+/** 자연어 요구사항·업무 규칙·제약·기술 결정 */
+export interface RequirementDocument {
+  kind: "requirement";
+  contractKey: string;
+  statement: string;
+  /** 소유자가 등록한 관련 용어(작업 자료 대조용). 판정 근거가 아니라 검색 범위다. */
+  terms?: string[];
+}
+
+export type IntentBody = ContractDocument | RequirementDocument;
 
 export interface SourceSnippet {
   id: string;
@@ -99,13 +120,16 @@ export interface ContractVersion {
   id: string;
   contractId: string;
   version: number;
-  body: ContractDocument;
+  body: IntentBody;
+  authorId?: string | null;
   createdAt: string;
   createdByChangeId: string | null;
 }
 
+/** 개발 의도(Intent). 기존 계약 모델을 재사용한다: type이 없으면 API_CONTRACT로 본다. */
 export interface ContractView {
   id: string;
+  type?: IntentType;
   key: string;
   name: string;
   activeVersionId: string;
@@ -146,8 +170,12 @@ export interface RecipientDTO {
   latestReport: RecipientReport | null;
   confirmedReportHash: string | null;
   confirmedAt: string | null;
+  confirmedBy?: DecidedBy;
   reviewNote: string | null;
   blockedReason: string | null;
+  /** 명시적으로 확인한 의도 버전 번호 (조회만으로 채우지 않는다) */
+  acknowledgedVersion?: number | null;
+  handshake?: HandshakeDTO | null;
   createdAt: string;
 }
 
@@ -157,13 +185,16 @@ export interface ChangeDTO {
   title: string;
   contractId: string;
   baseVersionId: string;
-  proposedBody: ContractDocument;
+  proposedBody: IntentBody;
   reason: string;
+  proposedBy?: string | null;
   status: ChangeStatus;
   revision: number;
   proposalRevision: number;
   latestAnalysisId: string | null;
   approvedVersionId: string | null;
+  decidedBy?: DecidedBy;
+  activatedBy?: DecidedBy;
   createdAt: string;
   approvedAt: string | null;
   activatedAt: string | null;
@@ -181,12 +212,14 @@ export interface EventDTO {
 }
 
 export interface ProjectSnapshot {
-  project: { id: string; name: string; demo: boolean };
+  project: { id: string; name: string; demo: boolean; approvalPolicy?: ApprovalPolicy };
   contracts: ContractView[];
   tasks: TaskSnapshot[];
   agents: AgentView[];
   changes: ChangeDTO[];
   recipients: RecipientDTO[];
+  /** 에이전트별 의도 버전 확인 기록 (없으면 빈 배열) */
+  acknowledgements?: ContextAck[];
   contextRevision: number;
 }
 

@@ -1,8 +1,10 @@
 import type {
   ActivationReadiness,
+  ApprovalPolicy,
+  DecidedBy,
   ChangeDetail,
   ChangeDTO,
-  ContractDocument,
+  IntentBody,
   ExcludedFinding,
   ProjectSnapshot,
   RecipientDTO,
@@ -30,7 +32,7 @@ export interface ProposeInput {
   projectId: string;
   contractId: string;
   baseVersionId: string;
-  proposedBody: ContractDocument;
+  proposedBody: IntentBody;
   reason: string;
   title: string;
 }
@@ -41,6 +43,7 @@ export interface ApproveInput {
   expectedRevision: number;
   recipientPlan: RecipientPlanItem[];
   excludedFindings: ExcludedFinding[];
+  decidedBy?: DecidedBy;
 }
 
 /**
@@ -53,17 +56,23 @@ export interface CommonGroundClient {
   getSnapshot(projectId: string): Promise<ProjectSnapshot>;
   getChange(changeId: string): Promise<ChangeDetail>;
   propose(input: ProposeInput): Promise<ChangeDTO>;
-  updateProposal(changeId: string, expectedRevision: number, body: ContractDocument, reason: string): Promise<ChangeDTO>;
+  updateProposal(changeId: string, expectedRevision: number, body: IntentBody, reason: string): Promise<ChangeDTO>;
   analyze(changeId: string, expectedRevision: number): Promise<ChangeDetail>;
   approve(input: ApproveInput): Promise<ChangeDetail>;
   reject(changeId: string, expectedRevision: number, reason: string): Promise<ChangeDetail>;
-  activate(changeId: string, expectedRevision: number): Promise<ChangeDetail>;
+  activate(changeId: string, expectedRevision: number, by?: DecidedBy): Promise<ChangeDetail>;
+  /** 프로젝트 진행 방식 (사람 승인 / 자동 진행) */
+  setApprovalPolicy(projectId: string, policy: ApprovalPolicy): Promise<void>;
   getActivationReadiness(changeId: string): Promise<ActivationReadiness>;
-  confirm(recipientId: string, expectedRevision: number, reportHash: string, note: string): Promise<RecipientDTO>;
+  confirm(recipientId: string, expectedRevision: number, reportHash: string, note: string, by?: DecidedBy): Promise<RecipientDTO>;
   requestChanges(recipientId: string, expectedRevision: number, reason: string): Promise<RecipientDTO>;
+  /** 사람이 확인 요청·이의에 답을 남긴다 (담당자 확인·활성화와 별개) */
+  resolveHandshake(recipientId: string, expectedRevision: number, note: string): Promise<RecipientDTO>;
   /** fixture 전용: 예시 응답 재현 (실제 에이전트 응답이 아님) */
   simulateRespond?(recipientId: string, action: RespondAction): Promise<RecipientDTO>;
   simulateReport?(recipientId: string): Promise<RecipientDTO>;
+  /** fixture 전용: 이해 내용·적용 계획 예시 제출 (실제 MCP respond_to_change 아님) */
+  simulateHandshake?(recipientId: string): Promise<RecipientDTO>;
 }
 
 export function getDataSource(): DataSource {

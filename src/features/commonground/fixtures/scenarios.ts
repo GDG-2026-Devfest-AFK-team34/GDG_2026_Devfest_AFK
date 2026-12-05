@@ -2,7 +2,8 @@
  * 개발용 fixture — design.md 19장 Fixture A/B를 옮긴 합성 예시 데이터.
  * 실제 저장소 검사 결과가 아니다. 모든 코드 조각은 예시다.
  */
-import type { ContractDocument, TaskSnapshot } from "../types";
+import type { ContractDocument, IntentBody, IntentType, TaskSnapshot } from "../types";
+import { POST_HANDSHAKES, POST_HINTS, POST_INTENT_ID, POST_TASKS, postDeleteV1, postDeleteV2, type FixtureHandshake } from "./scenario-post";
 
 export interface FixtureAgent {
   id: string;
@@ -12,9 +13,10 @@ export interface FixtureAgent {
 
 export interface FixtureContract {
   id: string;
+  type: IntentType;
   key: string;
   name: string;
-  body: ContractDocument;
+  body: IntentBody;
 }
 
 export interface Scenario {
@@ -22,14 +24,17 @@ export interface Scenario {
   label: string;
   contractId: string;
   title: string;
-  proposedBody: ContractDocument;
+  proposedBody: IntentBody;
   reason: string;
+  /** fixture가 재현하는 다음 행동·에이전트 응답 (실제 AI·에이전트 아님) */
+  hints?: Record<string, string[]>;
+  handshakes?: Record<string, FixtureHandshake>;
 }
 
 export const AGENTS: FixtureAgent[] = [
-  { id: "agent-frontend", displayName: "Frontend", scope: "프로필·주문 화면" },
-  { id: "agent-backend", displayName: "Backend", scope: "사용자 API 응답 생성" },
-  { id: "agent-testing", displayName: "Testing", scope: "API 응답 검사" },
+  { id: "agent-frontend", displayName: "Frontend", scope: "프로필·주문·게시글 화면" },
+  { id: "agent-backend", displayName: "Backend", scope: "사용자·게시글 API" },
+  { id: "agent-testing", displayName: "Testing", scope: "API 동작 검사" },
   { id: "agent-auth", displayName: "Auth", scope: "세션 확인" },
   { id: "agent-export", displayName: "Export", scope: "CSV 내보내기" },
 ];
@@ -61,14 +66,16 @@ const orderRead: ContractDocument = {
 };
 
 export const CONTRACTS: FixtureContract[] = [
-  { id: "contract-user-read", key: "user.read", name: "User 조회 API", body: userRead },
-  { id: "contract-order-read", key: "order.read", name: "Order 조회 API", body: orderRead },
+  { id: POST_INTENT_ID, type: "REQUIREMENT", key: "policy.post.delete", name: "게시글 삭제 권한", body: postDeleteV1 },
+  { id: "contract-user-read", type: "API_CONTRACT", key: "user.read", name: "User 조회 API", body: userRead },
+  { id: "contract-order-read", type: "API_CONTRACT", key: "order.read", name: "Order 조회 API", body: orderRead },
 ];
 
 const cap = "2026-12-05T05:00:00.000Z";
 const snip = (id: string, path: string, text: string) => ({ id, path, text, sha256: "", capturedAt: cap });
 
 export const TASKS: TaskSnapshot[] = [
+  ...POST_TASKS,
   {
     id: "task-profile", ownerAgentId: "agent-frontend", title: "프로필 표시", revision: 1,
     description: "사용자 이름을 프로필 카드 제목으로 표시", referencesDeclared: true,
@@ -107,6 +114,16 @@ export const TASKS: TaskSnapshot[] = [
 ];
 
 export const SCENARIOS: Scenario[] = [
+  {
+    key: "post-delete-permission",
+    label: "요구사항 · 게시글 삭제 권한 제한",
+    contractId: POST_INTENT_ID,
+    title: "게시글 삭제 권한 제한",
+    proposedBody: postDeleteV2,
+    reason: "권한 없는 삭제를 막기 위해",
+    hints: POST_HINTS,
+    handshakes: POST_HANDSHAKES,
+  },
   {
     key: "user-fullname",
     label: "user.read · name → fullName",

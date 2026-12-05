@@ -6,7 +6,14 @@ import type { AnalysisDTO, ChangeDTO, ContractView, EventDTO, ProjectSnapshot, R
 import { AGENTS, CONTRACTS, TASKS } from "./scenarios";
 import { fixtureHash } from "./fixture-analysis";
 
-const KEY = "cg-dev-fixture-v1";
+const KEY = "cg-dev-fixture-v2";
+
+/** 예시 초기 확인 기록: Testing은 게시글 삭제 정책을 아직 확인한 적이 없다 (UNKNOWN) */
+const SEED_ACKS: [string, string][] = [
+  ["agent-frontend", "intent-post-delete"], ["agent-backend", "intent-post-delete"],
+  ["agent-frontend", "contract-user-read"], ["agent-backend", "contract-user-read"], ["agent-testing", "contract-user-read"],
+  ["agent-frontend", "contract-order-read"],
+];
 
 export interface FixtureProject {
   snapshot: ProjectSnapshot;
@@ -45,8 +52,8 @@ export function createProject(): string {
   const contracts: ContractView[] = CONTRACTS.map((c) => {
     const vid = `${c.id}-v1`;
     return {
-      id: c.id, key: c.key, name: c.name, activeVersionId: vid, lastActivatedAt: t,
-      versions: [{ id: vid, contractId: c.id, version: 1, body: c.body, createdAt: t, createdByChangeId: null }],
+      id: c.id, type: c.type, key: c.key, name: c.name, activeVersionId: vid, lastActivatedAt: t,
+      versions: [{ id: vid, contractId: c.id, version: 1, body: c.body, authorId: "owner", createdAt: t, createdByChangeId: null }],
     };
   });
   db[id] = {
@@ -57,6 +64,7 @@ export function createProject(): string {
       agents: AGENTS.map((a) => ({ ...a, demoRole: true, lastExplicitActivityAt: null })),
       changes: [],
       recipients: [],
+      acknowledgements: SEED_ACKS.map(([agentId, intentId]) => ({ agentId, intentId, acknowledgedVersion: 1, acknowledgedAt: t, source: "seed" as const })),
       contextRevision: 1,
     },
     analyses: [],

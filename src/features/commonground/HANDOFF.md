@@ -54,3 +54,41 @@
 - ✅ api 모드(백엔드 없음): "서버에 연결하지 못했습니다…" 오류 + 다시 시도, fixture 대체 없음
 - `npm run typecheck`, `eslint src`, `npm run build` 통과
 - 미검증: 실제 백엔드 연동, 스크린리더 실기기, 실제 AI 엔진 응답 지연·실패 패턴
+
+
+---
+
+# Update 2 — 의도 동기화 (Product Direction Update) + 자동 진행 정책
+
+## 무엇이 추가됐나
+- **Intent 모델**: 기존 계약 모델을 재사용. `ContractView.type?: "API_CONTRACT" | "REQUIREMENT"`(없으면 API_CONTRACT), 요구사항 본문 `RequirementDocument { kind: "requirement", contractKey, statement, terms? }`. 버전에 `authorId`, 변경에 `proposedBy`.
+- **Intent Diff**: 요구사항은 단어 단위 비교(`components/cg/IntentDiff.tsx`), API 계약은 기존 경로별 표.
+- **Context Drift**: `snapshot.acknowledgements: ContextAck[]` {agentId, intentId, acknowledgedVersion, acknowledgedAt, source}. 최신 **승인** 버전(초안 제외, 활성화 전 후보는 따로 표시)과 비교해 SYNCED / STALE / UNKNOWN (`intent.ts#computeDrift`). 조회는 확인으로 치지 않음.
+- **Semantic Handshake**: `RecipientDTO.handshake` {targetVersion, understoodIntent, affectedTasks, plannedChanges, concerns, responseStatus(ACCEPTED/NEEDS_CLARIFICATION/OBJECTED), source, alignment(ALIGNED/POSSIBLE_MISUNDERSTANDING/INSUFFICIENT_EVIDENCE, 참고용), humanResolution}. `RecipientDTO.acknowledgedVersion`.
+- **검증 타임라인**: 전달 → 의도 확인 → 적용 계획 → 구현 보고 → 사람(또는 자동) 확인을 각각 따로 표시.
+- **사람 확인 필요 목록**(개요): 확인 요청·이의·오해 가능성·차단·보고 확인 대기·STALE/UNKNOWN.
+- **진행 방식** `project.approvalPolicy: "manual" | "auto"` — 팀 결정(12/05 카톡: 2단계 사람 승인은 병목 → 자동 방향).
+  - auto: 분석 성공 → 자동 승인(연관 미발견 제외), 수락+ALIGNED+보고 → 자동 확인, 필수 확인 완료 → 자동 활성화.
+  - 확인 요청·이의·오해 가능성·차단은 자동 진행을 멈추고 사람에게. 자동 처리는 `decidedBy / confirmedBy / activatedBy = "auto_policy"`로 기록.
+  - ⚠️ Dev Pack 불변조건(사람 전용 승인·확인·활성화, INV-09)과 충돌 → **정책 실행은 서버에서**, 문서 개정 필요(리드 결정).
+- 데모 시나리오: **요구사항 · 게시글 삭제 권한 제한**(기본 선택). "인증된 모든 사용자는 게시글을 삭제할 수 있다." → "게시글은 작성자와 관리자만 삭제할 수 있다." / 이유 "권한 없는 삭제를 막기 위해".
+
+## 추가로 필요한 백엔드·MCP 인터페이스 (리드·MCP 담당과 조율)
+| 대상 | 내용 |
+|---|---|
+| `GET /projects/:id/context` | `contracts[].type`, `versions[].authorId`, `acknowledgements[]`, `project.approvalPolicy`, `recipients[].handshake`, `recipients[].acknowledgedVersion` 포함 |
+| `POST /recipients/:id/respond` | `action: "acknowledge"`에 `targetVersion` 추가 → ContextAck 저장 (MCP `respond_to_change` 재사용) |
+| `POST /recipients/:id/handshake` (신규, 또는 respond 확장) | {targetVersion, understoodIntent, affectedTasks, plannedChanges, concerns, responseStatus} → 서버가 alignment(AI, 참고용) 계산 |
+| `POST /recipients/:id/handshake/resolve` (신규, owner) | {expectedRevision, note} 사람의 답변 기록 |
+| `PATCH /projects/:id/settings` (신규, owner) | {approvalPolicy} — 자동 정책은 서버가 실행 |
+| `POST /changes` | `proposedBody`가 RequirementDocument일 수 있음 |
+| AI 엔진 | 요구사항 문장 변경의 의미 영향 분석 + handshake 정렬 판단 (현재 프런트는 fixture 규칙) |
+
+## 브라우저 테스트 결과 (2026-12-05, `next build && next start`)
+- ✅ 요구사항 시나리오 분석: Frontend 게시글 삭제 버튼 / Backend 삭제 API / Testing 삭제 테스트 `수정 영향 확인`(원문 인용 + 다음 행동), Auth·기타 작업 `연관 미발견`, Export `자료 부족`. 요약 "요구사항 문장 변경 · 코드·스키마 변경 없음".
+- ✅ Intent Diff: 삭제·추가 표현 강조 + 변경 이유.
+- ✅ 승인 후 Drift: Frontend·Backend STALE, Testing·Export UNKNOWN → 수신 확인 후 해당 에이전트 SYNCED (v2, 활성화 전 후보 표시).
+- ✅ Handshake: Frontend ACCEPTED·ALIGNED / Testing NEEDS_CLARIFICATION·POSSIBLE_MISUNDERSTANDING("관리자" 누락) → 결정 패널 활성화 차단 사유 + 개요 "사람 확인 필요"에 표시.
+- ✅ 자동 진행: 분석 직후 "자동 정책으로 승인", Frontend·Backend 보고 즉시 "자동 확인(정책)", Testing·Export는 사람 확인 대기로 멈춤.
+- ✅ 기존 API 계약 시나리오(Fixture A/B)와 1차 테스트 항목 유지, typecheck·eslint·build 통과.
+- 미검증: 실제 백엔드/AI/MCP 연동, 모바일 390px에서 새 카드 레이아웃 재확인.

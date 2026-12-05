@@ -9,7 +9,7 @@ import { Badge } from "./ui";
 
 const NAV = [
   { href: "overview", label: "개요", icon: LayoutDashboard },
-  { href: "contracts", label: "계약", icon: FileJson },
+  { href: "contracts", label: "의도", icon: FileJson },
   { href: "changes", label: "변경", icon: GitPullRequestArrow },
   { href: "agents", label: "에이전트", icon: Bot },
 ] as const;

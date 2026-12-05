@@ -34,7 +34,7 @@ export function DecisionPanel({
   const confirmed = required.filter((r) => r.status === "confirmed" && r.confirmedReportHash === r.latestReport?.reportHash).length;
 
   return (
-    <Card title="결정" actions={<Badge tone={st.tone}>{st.label}</Badge>}>
+    <Card title="결정" actions={<span className="flex flex-wrap gap-1">{change.decidedBy === "auto_policy" && <Badge tone="teal">자동 정책 승인</Badge>}<Badge tone={st.tone}>{st.label}</Badge></span>}>
       {change.status === "analyzed" && (
         <div className="space-y-4">
           {approveSlot}
@@ -63,7 +63,7 @@ export function DecisionPanel({
         </div>
       )}
       {change.status === "activated" && (
-        <p className="flex items-center gap-2 text-sm text-cg-success"><CheckCircle2 className="h-4 w-4" aria-hidden />이 변경을 통한 버전 전환이 수행되었습니다.</p>
+        <p className="flex items-center gap-2 text-sm text-cg-success"><CheckCircle2 className="h-4 w-4" aria-hidden />이 변경을 통한 버전 전환이 수행되었습니다{change.activatedBy === "auto_policy" ? " (자동 정책: 필수 보고 확인 완료 후)" : ""}.</p>
       )}
       {(change.status === "rejected" || change.status === "cancelled") && (
         <p className="text-sm text-cg-muted">{st.label}{change.decisionReason ? ` · 사유: ${change.decisionReason}` : ""}</p>

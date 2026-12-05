@@ -5,7 +5,11 @@
 import { ApiError, type CommonGroundClient } from "../client/client";
 import type { ActivationReadiness, ChangeDetail, ChangeDTO, RecipientDTO } from "../types";
 import { RECIPIENT_STATUS } from "../labels";
+import { isRequirement } from "../intent";
 import { analyzeFixture, fixtureHash } from "./fixture-analysis";
+import { needsHuman, recordAck, resolveHandshake, simulateHandshake, targetVersion } from "./fixture-handshake";
+import { analyzeRequirement } from "./fixture-requirement";
+import { SCENARIOS } from "./scenarios";
 import { addEvent, changeOf, createProject, findByChange, findByRecipient, getProject, mutate, newId, now, recipientOf, type FixtureProject } from "./fixture-store";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -34,6 +38,7 @@ function readiness(p: FixtureProject, change: ChangeDTO): ActivationReadiness {
   for (const r of p.snapshot.recipients.filter((x) => x.changeId === change.id && x.required)) {
     const name = p.snapshot.agents.find((a) => a.id === r.agentId)?.displayName ?? r.agentId;
     if (r.status === "blocked") blockers.push(`${name}: 차단됨 (${r.blockedReason ?? "사유 없음"})`);
+    else if (needsHuman(r.handshake)) blockers.push(`${name}: 이해 내용에 대한 사람의 답변 필요`);
     else if (!r.latestReport) blockers.push(`${name}: 결과 보고 없음 (${RECIPIENT_STATUS[r.status].label})`);
     else if (r.status !== "confirmed" || r.confirmedReportHash !== r.latestReport.reportHash) blockers.push(`${name}: 보고에 대한 담당자 확인 없음`);
   }
@@ -67,7 +72,7 @@ export const fixtureClient: CommonGroundClient = {
       if (contract.activeVersionId !== input.baseVersionId) throw new ApiError("ACTIVE_VERSION_CHANGED", "기준 계약이 변경되었습니다.", 409, false);
       const c: ChangeDTO = {
         id: newId("change"), projectId: input.projectId, title: input.title, contractId: input.contractId,
-        baseVersionId: input.baseVersionId, proposedBody: input.proposedBody, reason: input.reason,
+        baseVersionId: input.baseVersionId, proposedBody: input.proposedBody, reason: input.reason, proposedBy: "owner",
         status: "draft", revision: 1, proposalRevision: 1, latestAnalysisId: null, approvedVersionId: null,
         createdAt: now(), approvedAt: null, activatedAt: null, decisionReason: null,
       };
@@ -98,7 +103,10 @@ export const fixtureClient: CommonGroundClient = {
       checkRev(c.revision, expectedRevision);
       const contract = p.snapshot.contracts.find((x) => x.id === c.contractId)!;
       const base = contract.versions.find((v) => v.id === c.baseVersionId)!;
-      const result = analyzeFixture(c.contractId, base.body, c.proposedBody, p.snapshot.tasks);
+      const hints = SCENARIOS.find((s) => s.contractId === c.contractId)?.hints;
+      const result = isRequirement(base.body) && isRequirement(c.proposedBody)
+        ? analyzeRequirement(c.contractId, base.body, c.proposedBody, p.snapshot.tasks, hints)
+        : analyzeFixture(c.contractId, base.body as never, c.proposedBody as never, p.snapshot.tasks);
       const id = newId("analysis");
       p.analyses.push({ id, changeId, state: "succeeded", proposalRevision: c.proposalRevision, engine: "fixture-rule", error: null, startedAt: now(), finishedAt: now(), ...result });
       Object.assign(c, { status: "analyzed", revision: c.revision + 1, latestAnalysisId: id });
@@ -119,7 +127,7 @@ export const fixtureClient: CommonGroundClient = {
       if (missing.length) throw new ApiError("INVALID_INPUT", `수신 계획에 포함되거나 제외 사유가 필요한 작업이 있습니다: ${missing.join(", ")}`, 400, false);
       const contract = p.snapshot.contracts.find((x) => x.id === c.contractId)!;
       const vid = `${contract.id}-v${contract.versions.length + 1}`;
-      contract.versions.push({ id: vid, contractId: contract.id, version: contract.versions.length + 1, body: c.proposedBody, createdAt: now(), createdByChangeId: c.id });
+      contract.versions.push({ id: vid, contractId: contract.id, version: contract.versions.length + 1, body: c.proposedBody, authorId: c.proposedBy ?? "owner", createdAt: now(), createdByChangeId: c.id });
       const created: RecipientDTO[] = input.recipientPlan.map((r) => ({
         id: newId("item"), changeId: c.id, agentId: r.agentId, taskIds: r.taskIds, required: r.required, request: r.request,
         status: "pending", revision: 1, acknowledgedAt: null, latestReport: null, confirmedReportHash: null, confirmedAt: null,
@@ -127,7 +135,8 @@ export const fixtureClient: CommonGroundClient = {
       }));
       p.snapshot.recipients.push(...created);
       Object.assign(c, { status: "approved", revision: c.revision + 1, approvedVersionId: vid, approvedAt: now() });
-      addEvent(p, { actor: "소유자", action: "변경 승인", target: c.id, result: `수신함 항목 ${created.length}개 생성`, simulated: false });
+      if (input.decidedBy === "auto_policy") c.decidedBy = "auto_policy";
+      addEvent(p, { actor: input.decidedBy === "auto_policy" ? "자동 정책" : "소유자", action: "변경 승인", target: c.id, result: `수신함 항목 ${created.length}개 생성`, simulated: false });
       return detail(p, c.id);
     });
   },
@@ -145,7 +154,10 @@ export const fixtureClient: CommonGroundClient = {
     const p = byChange(changeId);
     return readiness(p, changeOf(p, changeId));
   },
-  async activate(changeId, expectedRevision) {
+  async setApprovalPolicy(projectId, policy) {
+    mutate(project(projectId), (p) => { p.snapshot.project.approvalPolicy = policy; });
+  },
+  async activate(changeId, expectedRevision, by) {
     return mutate(byChange(changeId), (p) => {
       const c = changeOf(p, changeId);
       checkRev(c.revision, expectedRevision);
@@ -154,20 +166,20 @@ export const fixtureClient: CommonGroundClient = {
       const contract = p.snapshot.contracts.find((x) => x.id === c.contractId)!;
       contract.activeVersionId = c.approvedVersionId!;
       contract.lastActivatedAt = now();
-      Object.assign(c, { status: "activated", revision: c.revision + 1, activatedAt: now() });
+      Object.assign(c, { status: "activated", revision: c.revision + 1, activatedAt: now(), activatedBy: by ?? "human" });
       p.snapshot.contextRevision += 1;
-      addEvent(p, { actor: "소유자", action: "계약 활성화", target: c.id, result: `적용 중 버전 → ${contract.activeVersionId}`, simulated: false });
+      addEvent(p, { actor: by === "auto_policy" ? "자동 정책" : "소유자", action: "계약 활성화", target: c.id, result: `적용 중 버전 → ${contract.activeVersionId}`, simulated: false });
       return detail(p, changeId);
     });
   },
-  async confirm(recipientId, expectedRevision, reportHash, note) {
+  async confirm(recipientId, expectedRevision, reportHash, note, by) {
     return mutate(byRecipient(recipientId), (p) => {
       const r = recipientOf(p, recipientId);
       if (changeOf(p, r.changeId).status !== "approved") throw state("승인된 변경에서만 확인할 수 있습니다.");
       checkRev(r.revision, expectedRevision);
       if (r.status !== "reported" || r.latestReport?.reportHash !== reportHash) throw new ApiError("REVISION_CONFLICT", "최신 보고가 아닙니다. 보고를 다시 확인하세요.", 409, true);
-      Object.assign(r, { status: "confirmed", revision: r.revision + 1, confirmedReportHash: reportHash, confirmedAt: now(), reviewNote: note || null });
-      addEvent(p, { actor: "담당자", action: "보고 확인", target: r.id, result: `report_hash ${reportHash} 확인`, simulated: false });
+      Object.assign(r, { status: "confirmed", revision: r.revision + 1, confirmedReportHash: reportHash, confirmedAt: now(), confirmedBy: by ?? "human", reviewNote: note || null });
+      addEvent(p, { actor: by === "auto_policy" ? "자동 정책" : "담당자", action: "보고 확인", target: r.id, result: `report_hash ${reportHash} 확인`, simulated: false });
       return r;
     });
   },
@@ -188,12 +200,19 @@ export const fixtureClient: CommonGroundClient = {
       if (changeOf(p, r.changeId).status !== "approved") throw state("승인된 변경에서만 응답할 수 있습니다.");
       const next = { acknowledge: ["pending", "acknowledged"], start: ["acknowledged", "in_progress"], block: ["in_progress", "blocked"], resume: ["blocked", "in_progress"] }[action];
       if (r.status !== next[0] && !(action === "block" && r.status === "acknowledged")) throw state(`현재 상태(${RECIPIENT_STATUS[r.status].label})에서는 이 응답을 할 수 없습니다.`);
+      if (action === "acknowledge") recordAck(p, r, targetVersion(p, r));
       Object.assign(r, { status: next[1], revision: r.revision + 1, acknowledgedAt: r.acknowledgedAt ?? (action === "acknowledge" ? now() : null), blockedReason: action === "block" ? "확인 질문: 표시 형식 결정 필요 (예시)" : null });
       const agent = p.snapshot.agents.find((a) => a.id === r.agentId);
       if (agent) agent.lastExplicitActivityAt = now();
       addEvent(p, { actor: agent?.displayName ?? r.agentId, action: `예시 응답 재현 · ${action}`, target: r.id, result: next[1], simulated: true });
       return r;
     });
+  },
+  async resolveHandshake(recipientId, expectedRevision, note) {
+    return mutate(byRecipient(recipientId), (p) => resolveHandshake(p, recipientId, expectedRevision, note));
+  },
+  async simulateHandshake(recipientId) {
+    return mutate(byRecipient(recipientId), (p) => simulateHandshake(p, recipientId));
   },
   async simulateReport(recipientId) {
     return mutate(byRecipient(recipientId), (p) => {

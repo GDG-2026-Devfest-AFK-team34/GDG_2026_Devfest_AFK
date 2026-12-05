@@ -37,7 +37,7 @@ export function AgentImpactMap({
       <div className="flex items-center gap-2 rounded-xl border border-cg-teal/40 bg-cg-teal-soft p-3 lg:w-48 lg:flex-col lg:justify-center lg:text-center">
         <FileJson className="h-5 w-5 text-cg-teal" aria-hidden />
         <div>
-          <p className="text-xs text-cg-muted">변경 대상 계약</p>
+          <p className="text-xs text-cg-muted">변경 대상 의도</p>
           <p className="cg-mono cg-wrap text-sm font-bold text-cg-navy">{contractLabel}</p>
         </div>
       </div>
