@@ -8,6 +8,10 @@ AI 코딩 에이전트 및 1~2인 빌더가 함께 작업할 때 발생하는 **
 ## Core Flow
 `변경 감지 (Propose Change)` → `영향 분석 (Impact Engine)` → `에이전트 전달 (Agent Inbox)` → `수정 및 검증 (Report Completion)` → `최종 승인 (Human Dashboard)`
 
+## Durable MVP integration
+
+See [the CG-01 integration checkpoint](docs/integration.md) for ownership, the `/api/v1` contract, and fixture instructions. The unversioned prototype is separate.
+
 ## Quick Start
 ```bash
 npm install

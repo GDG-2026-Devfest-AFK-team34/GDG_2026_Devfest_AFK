@@ -15,6 +15,7 @@ export function useDemoFlow() {
   const [scenarioKey, setScenarioKey] = useState(SCENARIOS[0].key);
   const [policy, setPolicy] = useState<ApprovalPolicy>("auto");
   const [snapshot, setSnapshot] = useState<ProjectSnapshot | null>(null);
+  const [loadedContractId, setLoadedContractId] = useState<string | null>(null);
   const [proposedText, setProposedText] = useState("");
   const [reason, setReason] = useState("");
   const [change, setChange] = useState<ChangeDTO | null>(null);
@@ -25,7 +26,7 @@ export function useDemoFlow() {
   const [error, setError] = useState<{ step: Busy; err: unknown } | null>(null);
 
   const scenario = SCENARIOS.find((s) => s.key === scenarioKey) ?? SCENARIOS[0];
-  const contract = snapshot?.contracts.find((c) => c.id === scenario.contractId) ?? null;
+  const contract = snapshot?.contracts.find((c) => c.id === (loadedContractId ?? scenario.contractId)) ?? null;
   const activeVersion = contract?.versions.find((v) => v.id === contract.activeVersionId) ?? null;
   const analysis = detail?.analysis ?? null;
 
@@ -39,6 +40,7 @@ export function useDemoFlow() {
   function resetFor(key: string) {
     const s = SCENARIOS.find((x) => x.key === key) ?? SCENARIOS[0];
     setScenarioKey(s.key);
+    setLoadedContractId(null);
     setProposedText(bodyToText(s.proposedBody));
     setReason(s.reason);
     setChange(null);
@@ -52,10 +54,15 @@ export function useDemoFlow() {
     setBusy("load");
     setError(null);
     try {
-      const { projectId } = await client.createDemoProject(scenarioKey);
+      const { projectId, proposal } = await client.createDemoProject(scenarioKey);
       if (policy === "auto") await client.setApprovalPolicy(projectId, "auto");
       setSnapshot(await client.getSnapshot(projectId));
       resetFor(scenarioKey);
+      if (proposal) {
+        setLoadedContractId(proposal.contractId);
+        setProposedText(bodyToText(proposal.proposedBody));
+        setReason(proposal.reason);
+      }
     } catch (err) {
       setError({ step: "load", err });
     } finally {
