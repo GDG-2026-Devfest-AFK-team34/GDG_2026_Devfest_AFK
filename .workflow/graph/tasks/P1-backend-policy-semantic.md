@@ -37,3 +37,14 @@ Stay strictly within `engine` owned paths (`src/domain/`, `src/server/`, `src/ap
 - Run `npm run typecheck && npm run lint && npm run build`.
 - Ensure zero breaking changes to existing `/api/v1/*` contracts.
 - Write compact handoff (`<= 25` lines) to `/home/pj/dev/GDG_2026_Devfest_AFK/.workflow-runtime/handoffs/engine.md`.
+
+5. **Frontend Update 4 (`a4951bc`) Alignment — `IntentImportance (CORE | MINOR)` & `AnalysisDTO.decisionBrief`**:
+   - Read `src/features/commonground/types.ts` (lines 20–165) to mirror exact types into `src/domain/types.ts`:
+     - `export type IntentImportance = "CORE" | "MINOR";`
+     - Add `importance?: IntentImportance;` on `ContractView` (default helper: `contract.importance ?? (contract.type === "REQUIREMENT" ? "CORE" : "MINOR")`). Set `importance: "CORE"` for `intent-post-delete` and `"MINOR"` for `contract-user-read` / `contract-order-read` in `src/server/repositories/seed-fixtures.ts`.
+     - Add `PermissionPreview` and `DecisionBrief` interfaces and optional `decisionBrief?: DecisionBrief | null` on `AnalysisDTO`.
+   - **Auto-Approve Rule for CORE vs MINOR** (`src/server/services/change-service.ts`):
+     - Under `approvalPolicy === "auto"`, **NEVER auto-approve a `CORE` intent** (stop in `"analyzed"` state so the human reviews `DecisionBriefCard` and approves once!).
+     - Under `approvalPolicy === "auto"`, auto-approve a `MINOR` intent when `autoPlan.length > 0` (`decidedBy: "auto_policy"`).
+   - **Generate `decisionBrief` in `src/server/analysis/pipeline.ts`**:
+     - Populate `decisionBrief` on succeeded `AnalysisDTO` with `headline`, `expectedOutcomes[]`, `risks[]`, optional `preview` (`kind: "permission_matrix"` when the change modifies role/permission rules such as `post.delete` `"작성자/관리자"` / `"author/administrator"`, showing before/after rows for `작성자`, `관리자`, `일반 로그인 사용자`, `비로그인 사용자`, otherwise `null`), and honest `engine` (`"gemini-2.5-flash"` or `"hybrid-rule-v1"`).

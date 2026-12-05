@@ -33,3 +33,7 @@ Stay strictly within `qa` owned paths (`tests/`, `docs/`, `fixtures/`, `scripts/
    - Kill server process group (`kill -- -$PGID`) and verify port 3097 is free.
    - Update `docs/BACKEND_MCP_VERIFICATION.md` (`<= 95` lines) with the fresh verified results (including `e2e-api-mode.mjs` proof, exact pass/fail/skip counts, and honest limitations).
    - Write compact handoff (`<= 25` lines) to `/home/pj/dev/GDG_2026_Devfest_AFK/.workflow-runtime/handoffs/qa.md`.
+
+   - **Update 4 (`CORE` vs `MINOR` + `DecisionBrief`) Verification**:
+     - Verify `post-delete-permission` (`CORE` intent) under `auto` policy STOPS at `analyzed` with `decisionBrief` + `permission_matrix` preview and waits for 1 human approval, whereas `user-fullname` (`MINOR` intent) under `auto` policy auto-approves immediately (`decidedBy === "auto_policy"`).
+     - Note: `/demo` now defaults to `auto` policy (`a4951bc`), so in `tests/e2e-api-mode.mjs` verify `post-delete-permission` stops at `DecisionBriefCard` for 1 human approval, and `user-fullname` auto-approves!
