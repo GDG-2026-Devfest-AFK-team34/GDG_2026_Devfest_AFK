@@ -5,12 +5,7 @@ import { RECIPIENT_STATUS, VERDICT, VERDICT_ORDER } from "@/features/commongroun
 import type { AgentView, ImpactFinding, RecipientDTO, TaskSnapshot } from "@/features/commonground/types";
 import { Badge } from "./ui";
 
-const border = {
-  affected: "border-t-cg-danger",
-  possible: "border-t-cg-warning",
-  unknown: "border-t-cg-unknown [border-top-style:dashed]",
-  no_evidence: "border-t-cg-border-strong",
-} as const;
+const border = { affected: "border-cg-danger", possible: "border-cg-warning", unknown: "border-cg-warning", no_evidence: "border-cg-border" } as const;
 
 /**
  * 영향받는 에이전트·작업 한눈에 보기 (그래프 대신 표·목록 우선, design.md 2장 P2 기준).
@@ -38,20 +33,19 @@ export function AgentImpactMap({
     .sort((x, y) => VERDICT_ORDER.indexOf(x.worst ?? "no_evidence") - VERDICT_ORDER.indexOf(y.worst ?? "no_evidence"));
 
   return (
-    <div className="@container">
-    <div className="flex flex-col gap-3 @4xl:flex-row @4xl:items-stretch">
-      <div className="flex items-center gap-2 rounded-xl border border-cg-navy bg-cg-teal-soft p-3 shadow-cg-offset-sm @4xl:w-48 @4xl:flex-col @4xl:justify-center @4xl:text-center">
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-stretch">
+      <div className="flex items-center gap-2 rounded-xl border border-cg-teal/40 bg-cg-teal-soft p-3 lg:w-48 lg:flex-col lg:justify-center lg:text-center">
         <FileJson className="h-5 w-5 text-cg-teal" aria-hidden />
         <div>
-          <p className="cg-eyebrow">변경 대상 의도</p>
+          <p className="text-xs text-cg-muted">변경 대상 의도</p>
           <p className="cg-mono cg-wrap text-sm font-bold text-cg-navy">{contractLabel}</p>
         </div>
       </div>
-      <ArrowRight className="mx-auto hidden h-5 w-5 self-center text-cg-muted @4xl:block" aria-hidden />
-      <ul className="grid flex-1 grid-cols-1 gap-2 @lg:grid-cols-2 @4xl:grid-cols-3" aria-label="에이전트별 영향">
+      <ArrowRight className="mx-auto hidden h-5 w-5 self-center text-cg-muted lg:block" aria-hidden />
+      <ul className="grid flex-1 gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label="에이전트별 영향">
         {rows.map(({ agent, own, worst, recipient }) => (
-          <li key={agent.id} className={`rounded-xl border border-t-[5px] border-cg-border bg-white p-3 ${worst ? border[worst] : "border-t-cg-border"}`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <li key={agent.id} className={`rounded-xl border-2 bg-white p-3 ${worst ? border[worst] : "border-cg-border"}`}>
+            <div className="flex items-center justify-between gap-2">
               <p className="font-bold text-cg-navy">{agent.displayName}</p>
               {worst ? <Badge tone={VERDICT[worst].tone}>{VERDICT[worst].label}</Badge> : <Badge>분석 대상 작업 없음</Badge>}
             </div>
@@ -73,7 +67,6 @@ export function AgentImpactMap({
           </li>
         ))}
       </ul>
-    </div>
     </div>
   );
 }

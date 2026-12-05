@@ -24,7 +24,7 @@ export function ContextDrift({ snapshot, intentId, compact }: { snapshot: Projec
     <div data-testid="context-drift">
       <p className="mb-2 flex flex-wrap gap-2 text-sm" aria-live="polite">
         <Badge tone="warning">STALE {counts.STALE}</Badge>
-        <Badge tone="unknown">UNKNOWN {counts.UNKNOWN}</Badge>
+        <Badge>UNKNOWN {counts.UNKNOWN}</Badge>
         <Badge tone="success">SYNCED {counts.SYNCED}</Badge>
       </p>
       <ul className="divide-y divide-cg-border rounded-lg border border-cg-border">

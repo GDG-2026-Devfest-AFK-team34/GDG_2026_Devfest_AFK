@@ -1,26 +1,22 @@
 @import "tailwindcss";
 
-/*
- * 의도 원장(Intent Ledger) — 종이 바탕 · 잉크 헤어라인 · 스위스 그리드 · 오프셋 그림자.
- * 색은 신호로만 쓰고, 같은 상태는 항상 같은 색 + 같은 모양 + 같은 글자로 표시한다.
- */
 :root {
-  --background: #f3f1ea;
-  --foreground: #101f33;
+  --background: #f8fafc;
+  --foreground: #0f172a;
   color-scheme: light;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-cg-sans);
-  --font-mono: var(--font-cg-mono);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-cg-sans), "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  font-family: var(--font-geist-sans), "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
 }
 
 /* Impact graph: animated flow along impacted edges */
@@ -95,109 +91,32 @@ body {
   }
 }
 
-/* ── CommonGround 디자인 토큰 (DESIGN.md §3 값에서 종이·잉크 계열로 재조정) ─────────── */
+/* CommonGround 디자인 토큰 (docs/design.md 5장) */
 @theme {
-  /* 중립: 종이(바탕) → 침하(입력·인용) → 표면(카드) */
-  --color-cg-bg: #f3f1ea;
-  --color-cg-sunken: #ebe8de;
+  --color-cg-bg: #f5f7fa;
   --color-cg-surface: #ffffff;
-  --color-cg-navy: #101f33; /* 잉크: 제목·그림자·주요 텍스트 */
-  --color-cg-text: #243448;
-  --color-cg-muted: #4d5a6a;
-  --color-cg-border: #d6d1c4; /* 헤어라인 */
-  --color-cg-border-strong: #b5af9e;
-  /* 신호색: 의미마다 하나 */
-  --color-cg-teal: #07727e; /* 주 행동 · 선택 */
-  --color-cg-teal-strong: #055a64;
-  --color-cg-teal-soft: #e0f0ef;
-  --color-cg-warning: #874708; /* 확인 필요: possible · reported · STALE */
-  --color-cg-warning-soft: #fdf0d3;
-  --color-cg-danger: #ae2217; /* 영향 확인 · 차단 · 이의 */
-  --color-cg-danger-soft: #fbe9e6;
-  --color-cg-success: #14602f; /* 담당자 확인 · SYNCED · 활성화 */
-  --color-cg-success-soft: #e5f3e9;
-  --color-cg-unknown: #5b3d9e; /* 자료 부족 · UNKNOWN: 점선 + 보라, 경고와 겹치지 않게 */
-  --color-cg-unknown-soft: #eee9f9;
-  --shadow-cg-card: 0 1px 0 rgb(16 31 51 / 0.05), 0 10px 22px -16px rgb(16 31 51 / 0.35);
-  --shadow-cg-offset: 4px 4px 0 0 var(--color-cg-navy);
-  --shadow-cg-offset-sm: 3px 3px 0 0 var(--color-cg-navy);
-  --ease-cg: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --color-cg-navy: #12243a;
+  --color-cg-text: #24354b;
+  --color-cg-muted: #526174;
+  --color-cg-border: #d8e0e8;
+  --color-cg-teal: #087f8c;
+  --color-cg-teal-soft: #e8f6f6;
+  --color-cg-warning: #8a4b08;
+  --color-cg-warning-soft: #fff4df;
+  --color-cg-danger: #b42318;
+  --color-cg-danger-soft: #fef3f2;
+  --color-cg-success: #166534;
+  --color-cg-success-soft: #ecfdf3;
 }
 
 .cg-app {
-  font-family: var(--font-cg-sans), "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, sans-serif;
   font-size: 15px;
-  line-height: 1.6;
+  line-height: 1.55;
   color: var(--color-cg-text);
   background: var(--color-cg-bg);
 }
 .cg-app code, .cg-app pre, .cg-mono {
-  font-family: var(--font-cg-mono), ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-family: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, monospace;
 }
 .cg-wrap { overflow-wrap: anywhere; }
-
-/* 타입 스케일: 40/28/17/15/13/12 — 큰 제목은 좁은 자간, 라벨은 모노 */
-.cg-display {
-  font-size: clamp(2rem, 1.1rem + 3.6vw, 3.5rem);
-  word-break: keep-all;
-  line-height: 1.06;
-  letter-spacing: -0.04em;
-  font-weight: 700;
-  color: var(--color-cg-navy);
-  text-wrap: balance;
-}
-.cg-h1 {
-  word-break: keep-all;
-  font-size: clamp(1.75rem, 1.35rem + 1.5vw, 2.5rem);
-  line-height: 1.15;
-  letter-spacing: -0.03em;
-  font-weight: 700;
-  color: var(--color-cg-navy);
-}
-.cg-eyebrow {
-  font-size: 12.5px;
-  line-height: 1.45;
-  letter-spacing: 0.01em;
-  font-weight: 500;
-  color: var(--color-cg-muted);
-}
-.cg-num { font-family: var(--font-cg-mono), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
-
-/* 헤어라인 눈금 질감: 히어로·상단 영역에만 */
-.cg-ruled {
-  background-image:
-    linear-gradient(to right, rgb(16 31 51 / 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(16 31 51 / 0.05) 1px, transparent 1px);
-  background-size: 32px 32px;
-}
-
-/* 포커스: 모든 상호작용 요소에 3px 링 (잉크 위에서는 흰색) */
-:focus-visible { outline: 3px solid var(--color-cg-teal); outline-offset: 2px; }
-.cg-on-ink :focus-visible { outline-color: #ffffff; }
-
-/* 상호작용: transform/opacity만 움직인다. 그림자·색은 즉시 바뀐다 */
-.cg-press { transition: transform 120ms var(--ease-cg); }
-.cg-press:hover:not(:disabled) { transform: translate(-1px, -1px); }
-.cg-press:active:not(:disabled) { transform: translate(2px, 2px); }
-
-@keyframes cg-rise {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.cg-rise { animation: cg-rise 480ms var(--ease-cg) both; animation-delay: var(--cg-delay, 0ms); }
-
-.cg-rail { transform-origin: left center; transition: transform 520ms var(--ease-cg); }
-
-@media (prefers-reduced-motion: reduce) {
-  .cg-rise { animation: none; }
-  .cg-press, .cg-rail { transition: none; }
-  .cg-press:hover:not(:disabled), .cg-press:active:not(:disabled) { transform: none; }
-}
-
-/* 데이터 출처 배너: 왼쪽 빗금 띠로 시선을 끈다 (장식, 텍스트 없음) */
-.cg-stripe-warn, .cg-stripe-teal { position: relative; padding-left: 28px; }
-.cg-stripe-warn::before, .cg-stripe-teal::before {
-  content: ""; position: absolute; inset: 0 auto 0 0; width: 12px;
-  background-image: repeating-linear-gradient(135deg, currentColor 0 3px, transparent 3px 7px);
-  opacity: 0.55;
-}

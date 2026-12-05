@@ -8,7 +8,7 @@ export default function ChangesListPage() {
   const { snapshot } = useProject();
   return (
     <div className="space-y-4">
-      <h1 className="cg-h1">변경</h1>
+      <h1 className="text-2xl font-bold text-cg-navy">변경</h1>
       <Card><ChangesTable snapshot={snapshot} /></Card>
     </div>
   );
