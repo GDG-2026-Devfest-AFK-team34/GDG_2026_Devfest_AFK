@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { IBM_Plex_Mono, IBM_Plex_Sans_KR } from "next/font/google";
 import "./globals.css";
+import ParticleField from "@/components/cg/ParticleField";
+import ParticleTitle from "@/components/cg/ParticleTitle";
 
 /* 두 서체만 쓴다: 본문·제목은 Plex Sans KR(한글 포함), 데이터·ID·라벨은 Plex Mono. */
 const plexSans = IBM_Plex_Sans_KR({
@@ -26,7 +29,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#f3f1ea",
+  themeColor: "#f7f7f7",
 };
 
 export default function RootLayout({
@@ -40,7 +43,11 @@ export default function RootLayout({
       className={`${plexSans.variable} ${plexMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-cg-bg text-cg-navy">
-        {children}
+        <ParticleField />
+        <Suspense fallback={null}>
+          <ParticleTitle />
+        </Suspense>
+        <div className="relative z-[1] flex min-h-full flex-1 flex-col">{children}</div>
       </body>
     </html>
   );
