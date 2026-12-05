@@ -141,9 +141,13 @@ The impact analyzer is wired in `src/server/services/integration.ts` through
 - `REQUIREMENT` changes are plain text, which the engine's contract parser does not accept. The adapter
   sends them to the same model with a requirement instruction and checks the answer with the engine's
   citation validator. The services verify every citation again.
-- The engine supports a subset of JSON Schema keywords. A contract that uses another keyword (for
-  example `format`, as the `user-name-to-full-name` demo contract does) is answered with
-  `UNSUPPORTED_CONTRACT`; the adapter does not strip keywords to make it pass.
+- The engine supports a subset of JSON Schema keywords and the methods GET, POST, PUT, PATCH and
+  DELETE. A contract outside that subset (for example the `format` keyword, as the
+  `user-name-to-full-name` demo contract uses, or a `HEAD` route) is answered with
+  `UNSUPPORTED_CONTRACT`; the adapter does not rewrite the contract to make it pass.
+- Known limitation: for `REQUIREMENT` changes all task texts go into one model prompt, so a hostile
+  task description could try to steer another task's verdict. Citations are verified; verdicts are
+  not. Treat verdicts as advisory.
 
 The adapter has only been run with a stand-in model. It has never called the real provider.
 

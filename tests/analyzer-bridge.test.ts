@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import type { AnalysisResult, AuthContext, ImpactAnalyzer } from "../src/domain/contracts";
+import { ImpactFindingSchema } from "../src/domain/contracts";
+import type { AnalysisResult, AnalysisSnapshot, AuthContext, ImpactAnalyzer } from "../src/domain/contracts";
 import type { Database, Sql } from "../src/server/repositories/postgres";
 import { createImpactAnalyzer } from "../src/server/analysis/impact-analyzer";
 import { analyzeImpact, sha256 } from "../src/server/analysis/index";
@@ -125,4 +127,50 @@ test("why the adapter exists: the engine alone rejects the durable snapshot shap
 
   const sharedSourceId = await analyzeImpact({ ...base, active: document, proposed: { ...document, path: "/members" }, tasks: [task("t1", "Show users."), task("t2", "Export users.")] }, { model: neverCalled });
   assert.equal(sharedSourceId.state, "failed"); assert.equal(sharedSourceId.state === "failed" && sharedSourceId.error.code, "INVALID_INPUT");
+});
+
+// A snapshot as the services build it, for calling the adapter directly.
+function contractSnapshot(options: { properties: number; method?: string }): AnalysisSnapshot {
+  const taskId = randomUUID(), contractId = randomUUID();
+  const document = (type: string) => ({ contractKey: "orders.read", method: options.method ?? "GET", path: "/api/orders/{id}", description: "Read an order",
+    responseSchema: { type: "object", properties: Object.fromEntries(Array.from({ length: options.properties }, (_, i) => [`field${i}`, { type }])) } });
+  const text = "const total = order.field0;";
+  return {
+    changeId: randomUUID(), contractId, proposalRevision: 1, projectContextRevision: 1, baseVersionId: randomUUID(), proposedBodyHash: sha256("proposed"),
+    taskRevisions: [{ taskId, revision: 1 }], analyzedTaskIds: [taskId], repositoryScanned: false, reason: "Change every field type.",
+    intentType: "API_CONTRACT", baseContract: document("string"), proposedContract: document("integer"),
+    registeredTasks: [{ id: taskId, ownerAgentId: randomUUID(), title: "Order view", description: "Show an order", revision: 1, referencesDeclared: true,
+      contractRefs: [{ contractId, role: "consumer", selectors: [""] }],
+      snippets: [{ id: "s1", path: "src/Order.tsx", text, sha256: sha256(text), capturedAt: "2026-12-05T00:00:00.000Z" }] }],
+  } as AnalysisSnapshot;
+}
+const analyzeDirect = (snapshot: AnalysisSnapshot, model: AnalysisModel = citingModel) => createImpactAnalyzer({ model })(snapshot, new AbortController().signal);
+// A model that cannot tell: the engine then keeps its own rule finding, one action per changed path.
+const unsureModel: AnalysisModel = async ({ prompt }) => {
+  const { tasks } = JSON.parse(prompt) as { tasks: { id: string }[] };
+  return { findings: tasks.map(({ id }) => ({ taskId: id, verdict: "unknown", severity: "low", reason: "Synthetic: cannot tell", evidence: [], suggestedActions: [], questions: ["Which fields does this task read?"] })) };
+};
+
+test("review: engine output larger than the finding schema allows is shortened, not rejected", async () => {
+  const { result } = await analyzeDirect(contractSnapshot({ properties: 15 }), unsureModel);
+  assert.equal(result.structuralChanges.length, 15);
+  for (const finding of result.findings) {
+    const parsed = ImpactFindingSchema.safeParse(finding);
+    assert.equal(parsed.success, true, JSON.stringify(parsed.error?.issues));
+  }
+  const [finding] = result.findings;
+  assert.equal(finding.verdict, "affected"); assert.equal(finding.derivedBy, "rule");
+  assert.equal(finding.suggestedActions.length, 12); assert.match(finding.suggestedActions[11], /외 4건은 길이 제한으로 생략/);
+});
+
+test("review: a contract the services accept but the engine cannot parse is UNSUPPORTED_CONTRACT, not a caller error", async () => {
+  await assert.rejects(async () => analyzeDirect(contractSnapshot({ properties: 1, method: "HEAD" })), hasCode("UNSUPPORTED_CONTRACT"));
+});
+
+test("review: a task that repeats a snippet id is still analyzed and cites the original id", async () => {
+  const snapshot = contractSnapshot({ properties: 1 });
+  const repeated = { ...snapshot, registeredTasks: snapshot.registeredTasks.map((task) => ({ ...task, snippets: [...task.snippets, { ...task.snippets[0] }] })) } as AnalysisSnapshot;
+  const { result } = await analyzeDirect(repeated);
+  assert.equal(result.findings.length, 1); assert.equal(result.findings[0].verdict, "affected");
+  assert.ok(result.findings[0].evidence.every(({ sourceId }) => sourceId === "s1"));
 });
