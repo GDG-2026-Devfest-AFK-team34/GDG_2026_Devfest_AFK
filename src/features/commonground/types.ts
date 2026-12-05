@@ -21,6 +21,8 @@ export type RespondAction = "acknowledge" | "start" | "block" | "resume";
 
 /** 개발 의도 종류 — API 계약은 의도의 한 종류다 (Product Direction Update §2) */
 export type IntentType = "API_CONTRACT" | "REQUIREMENT";
+/** 의도 중요도. CORE(핵심 기획 의도)는 자동 진행 정책에서도 사람 승인이 필요하다. MINOR는 자동 진행 가능 */
+export type IntentImportance = "CORE" | "MINOR";
 
 /** P0의 작은 내부 규약 형식 (OpenAPI 아님) */
 export interface ContractDocument {
@@ -100,6 +102,26 @@ export interface AnalysisCoverage {
   repositoryScanned: boolean;
 }
 
+/** 변경 전·후 권한 표. 프런트 화면 미리보기와 백엔드 동작 시각화에 함께 쓴다 */
+export interface PermissionPreview {
+  kind: "permission_matrix";
+  /** 예: "게시글 삭제" */
+  action: string;
+  rows: { role: string; before: boolean; after: boolean; note?: string }[];
+}
+
+export interface DecisionBrief {
+  /** 한 줄 요약 */
+  headline: string;
+  /** 진행하면 바뀌는 것 */
+  expectedOutcomes: string[];
+  /** 진행할 때 확인할 위험·문제점 */
+  risks: string[];
+  preview?: PermissionPreview | null;
+  /** fixture는 "fixture-example". 실제 서버는 모델 정보를 넣는다 */
+  engine: string;
+}
+
 export interface AnalysisDTO {
   id: string;
   changeId: string;
@@ -111,6 +133,8 @@ export interface AnalysisDTO {
   coverage: AnalysisCoverage;
   /** fixture 분석은 "fixture-rule". 실제 서버는 모델 정보를 넣는다. */
   engine: string;
+  /** 사람이 결정할 때 보는 요약·예상 결과·위험·미리보기 (없으면 화면에서 분석 결과로만 판단) */
+  decisionBrief?: DecisionBrief | null;
   error?: { code: string; message: string } | null;
   startedAt: string;
   finishedAt: string | null;
@@ -130,6 +154,8 @@ export interface ContractVersion {
 export interface ContractView {
   id: string;
   type?: IntentType;
+  /** 없으면 REQUIREMENT는 CORE, API_CONTRACT는 MINOR로 본다 */
+  importance?: IntentImportance;
   key: string;
   name: string;
   activeVersionId: string;

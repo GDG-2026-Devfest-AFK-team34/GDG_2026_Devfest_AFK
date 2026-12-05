@@ -3,17 +3,22 @@
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { Badge, EmptyState } from "@/components/cg/ui";
-import { computeDrift, handshakeNeedsHuman } from "../intent";
+import { computeDrift, handshakeNeedsHuman, intentImportance } from "../intent";
 import type { Tone } from "../labels";
 import type { ProjectSnapshot } from "../types";
 
 interface Item { key: string; who: string; what: string; tone: Tone; tag: string; href: string }
 
-/** 사람이 지금 처리해야 할 일: 확인 요청·이의·오해 가능성·차단·보고 확인·오래된 컨텍스트 */
+/** 사람이 지금 처리해야 할 일: 핵심 의도 결정 대기·확인 요청·이의·오해 가능성·차단·보고 확인·오래된 컨텍스트 */
 export function collectAttention(snapshot: ProjectSnapshot): Item[] {
   const name = (id: string) => snapshot.agents.find((a) => a.id === id)?.displayName ?? id;
   const base = `/projects/${snapshot.project.id}`;
   const items: Item[] = [];
+  // 분석이 끝나 사람 결정을 기다리는 변경 (자동 진행에서는 핵심 의도만 여기 남는다)
+  for (const c of snapshot.changes.filter((x) => x.status === "analyzed")) {
+    const core = intentImportance(snapshot.contracts.find((x) => x.id === c.contractId)) === "CORE";
+    items.push({ key: `dc-${c.id}`, who: core ? "핵심 의도" : "변경 제안", what: `${c.title} · 결정 카드를 보고 승인 또는 거절`, tone: "warning", tag: "결정 대기", href: `${base}/changes/${c.id}` });
+  }
   for (const r of snapshot.recipients) {
     const c = snapshot.changes.find((x) => x.id === r.changeId);
     if (!c || c.status !== "approved") continue;

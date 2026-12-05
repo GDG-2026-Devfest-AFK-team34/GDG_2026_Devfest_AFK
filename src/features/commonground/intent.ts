@@ -3,10 +3,19 @@
  * Context Drift 계산은 서버가 같은 규칙으로 제공할 수 있도록 순수 함수로 둔다.
  */
 import type {
-  ActivitySource, ContextAck, HandshakeDTO, ContractDocument, ContractView, DriftState, IntentBody, IntentType, ProjectSnapshot, RequirementDocument,
+  ActivitySource, ContextAck, HandshakeDTO, ContractDocument, ContractView, DriftState, IntentBody, IntentImportance, IntentType, ProjectSnapshot, RequirementDocument,
 } from "./types";
 
 export const intentType = (c: Pick<ContractView, "type"> | null | undefined): IntentType => c?.type ?? "API_CONTRACT";
+
+/** 핵심 기획 의도는 사람 승인, 일반 의도는 자동 진행 가능 */
+export const intentImportance = (c: Pick<ContractView, "type" | "importance"> | null | undefined): IntentImportance =>
+  c?.importance ?? (intentType(c) === "REQUIREMENT" ? "CORE" : "MINOR");
+
+export const IMPORTANCE_LABEL: Record<IntentImportance, { label: string; hint: string }> = {
+  CORE: { label: "핵심 의도 · 사람 승인", hint: "기획 방향을 바꾸는 의도입니다. 자동 진행 정책에서도 사람이 한 번 승인해야 반영됩니다." },
+  MINOR: { label: "일반 의도 · 자동 진행", hint: "세부 구현 의도입니다. 자동 진행 정책에서는 분석 후 바로 영향 대상에게 전달됩니다." },
+};
 
 export function isRequirement(body: IntentBody | null | undefined): body is RequirementDocument {
   return !!body && (body as RequirementDocument).kind === "requirement";

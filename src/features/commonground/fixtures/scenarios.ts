@@ -2,8 +2,8 @@
  * 개발용 fixture — design.md 19장 Fixture A/B를 옮긴 합성 예시 데이터.
  * 실제 저장소 검사 결과가 아니다. 모든 코드 조각은 예시다.
  */
-import type { ContractDocument, IntentBody, IntentType, TaskSnapshot } from "../types";
-import { POST_HANDSHAKES, POST_HINTS, POST_INTENT_ID, POST_TASKS, postDeleteV1, postDeleteV2, type FixtureHandshake } from "./scenario-post";
+import type { ContractDocument, DecisionBrief, IntentBody, IntentImportance, IntentType, TaskSnapshot } from "../types";
+import { POST_BRIEF, POST_HANDSHAKES, POST_HINTS, POST_INTENT_ID, POST_TASKS, postDeleteV1, postDeleteV2, type FixtureHandshake } from "./scenario-post";
 
 export interface FixtureAgent {
   id: string;
@@ -14,6 +14,7 @@ export interface FixtureAgent {
 export interface FixtureContract {
   id: string;
   type: IntentType;
+  importance: IntentImportance;
   key: string;
   name: string;
   body: IntentBody;
@@ -29,6 +30,8 @@ export interface Scenario {
   /** fixture가 재현하는 다음 행동·에이전트 응답 (실제 AI·에이전트 아님) */
   hints?: Record<string, string[]>;
   handshakes?: Record<string, FixtureHandshake>;
+  /** 결정 카드 예시 (실제 AI 요약이 아님) */
+  brief?: Omit<DecisionBrief, "engine">;
 }
 
 export const AGENTS: FixtureAgent[] = [
@@ -66,9 +69,9 @@ const orderRead: ContractDocument = {
 };
 
 export const CONTRACTS: FixtureContract[] = [
-  { id: POST_INTENT_ID, type: "REQUIREMENT", key: "policy.post.delete", name: "게시글 삭제 권한", body: postDeleteV1 },
-  { id: "contract-user-read", type: "API_CONTRACT", key: "user.read", name: "User 조회 API", body: userRead },
-  { id: "contract-order-read", type: "API_CONTRACT", key: "order.read", name: "Order 조회 API", body: orderRead },
+  { id: POST_INTENT_ID, type: "REQUIREMENT", importance: "CORE", key: "policy.post.delete", name: "게시글 삭제 권한", body: postDeleteV1 },
+  { id: "contract-user-read", type: "API_CONTRACT", importance: "MINOR", key: "user.read", name: "User 조회 API", body: userRead },
+  { id: "contract-order-read", type: "API_CONTRACT", importance: "MINOR", key: "order.read", name: "Order 조회 API", body: orderRead },
 ];
 
 const cap = "2026-12-05T05:00:00.000Z";
@@ -123,6 +126,7 @@ export const SCENARIOS: Scenario[] = [
     reason: "권한 없는 삭제를 막기 위해",
     hints: POST_HINTS,
     handshakes: POST_HANDSHAKES,
+    brief: POST_BRIEF,
   },
   {
     key: "user-fullname",

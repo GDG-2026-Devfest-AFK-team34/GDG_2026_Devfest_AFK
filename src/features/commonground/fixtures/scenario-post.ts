@@ -3,7 +3,7 @@
  * "인증된 모든 사용자는 게시글을 삭제할 수 있다" → "게시글은 작성자와 관리자만 삭제할 수 있다".
  * 모든 코드 조각과 에이전트 응답은 합성 예시다.
  */
-import type { HandshakeStatus, RequirementDocument, TaskSnapshot } from "../types";
+import type { DecisionBrief, HandshakeStatus, RequirementDocument, TaskSnapshot } from "../types";
 
 export const POST_INTENT_ID = "intent-post-delete";
 
@@ -71,5 +71,30 @@ export const POST_HANDSHAKES: Record<string, FixtureHandshake> = {
     understood: "이제 작성자만 게시글을 삭제할 수 있도록 바뀐 것으로 이해했습니다.",
     planned: ["작성자가 아닌 사용자의 삭제 거부 테스트 추가"],
     concerns: ["관리자 계정을 어떤 기준(role 필드 등)으로 판별하는지 확인이 필요합니다."],
+  },
+};
+
+/** 결정 카드 예시: 사람이 핵심 의도 변경을 승인할 때 보는 요약 (fixture 예시, 실제 AI 요약 아님) */
+export const POST_BRIEF: Omit<DecisionBrief, "engine"> = {
+  headline: "게시글 삭제를 \"로그인한 모든 사용자\"에서 \"작성자와 관리자\"로 좁힙니다.",
+  expectedOutcomes: [
+    "작성자가 아닌 일반 사용자에게는 삭제 버튼이 보이지 않고, 삭제 요청은 403으로 거부됩니다.",
+    "관리자는 다른 사람의 게시글도 삭제할 수 있습니다.",
+    "Frontend·Backend·Testing 세 에이전트가 각자 작업을 바꾸고 결과를 보고합니다.",
+  ],
+  risks: [
+    "관리자를 판별하는 기준(role 필드 등)이 아직 정해지지 않았습니다.",
+    "기존 테스트(\"로그인한 사용자는 삭제할 수 있다\")는 바뀐 규칙과 충돌해 실패하게 됩니다.",
+    "이미 화면에 노출된 삭제 버튼이 배포 시점에 따라 잠시 남아 있을 수 있습니다.",
+  ],
+  preview: {
+    kind: "permission_matrix",
+    action: "게시글 삭제",
+    rows: [
+      { role: "비로그인 사용자", before: false, after: false },
+      { role: "로그인한 일반 사용자", before: true, after: false, note: "403 거부" },
+      { role: "작성자 본인", before: true, after: true },
+      { role: "관리자", before: true, after: true, note: "다른 사람 글도 가능" },
+    ],
   },
 };

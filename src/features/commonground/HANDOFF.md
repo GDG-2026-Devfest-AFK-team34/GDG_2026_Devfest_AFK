@@ -118,3 +118,31 @@
 - typecheck · eslint · build 통과.
 - QA `tests/e2e-smoke.mjs`: 8 PASS / 3 FAIL — **병합 전 순수 main(cd0b24e)도 동일한 3개 FAIL**(4. impact result panel, 6a. localStorage, 8. AGENTS.md export 버튼). 프런트 병합에 의한 회귀 아님 → QA/엔진 담당 확인 필요.
 - 브라우저: `/`는 기존 워크스페이스, `/demo` 1~4단계와 해소 루프 정상.
+
+
+---
+
+# Update 4 — 핵심/일반 의도 구분 + 결정 카드 + 변경 전·후 미리보기
+
+팀 결정(2026-12-05 오후 단톡): 중요한 기획 의도는 사람이 결정하고, 자잘한 것은 AI가 알아서 한다. 사람이 결정할 때는 AI가 요약·예상 결과·문제점을 보여 주고 결과를 미리 보여 준다. 승인 요청이 여러 번 오면 읽지 않고 수락하게 되므로 사람 개입은 최소화한다.
+
+## 바뀐 동작
+- 의도마다 `importance: "CORE" | "MINOR"` (없으면 REQUIREMENT → CORE, API_CONTRACT → MINOR).
+- 자동 진행(auto, 이제 `/demo` 기본값): **MINOR는 분석 후 자동 승인**, **CORE는 분석 후 멈추고 사람이 결정 카드를 보고 1회 승인**. 승인 이후 확인·보고·활성화는 기존 자동 규칙 그대로 (예외만 사람).
+- 결정 카드(`DecisionBriefCard`): 한 줄 요약 / 진행하면 / 확인할 위험 / 미리보기. `/demo` 3단계와 변경 상세 상단에 표시. 수신 계획 편집은 "세부 조정 (선택)"으로 접음.
+- 미리보기(`ChangePreview`): 변경 전·후 토글. 백엔드 동작은 역할별 권한 표, 프런트는 역할별 버튼 노출 모형. "실제 코드 실행 결과가 아님" 표기.
+- 개요 "사람 확인 필요"에 **결정 대기**(분석 완료·미승인 변경) 추가. 의도 목록·변경 상세에 중요도 배지.
+
+## 백엔드/AI에 추가로 필요한 필드
+| 대상 | 필드 |
+|---|---|
+| `contracts[]` (context) | `importance?: "CORE" \| "MINOR"` |
+| `AnalysisDTO` (GET /changes/:id, analyze 응답) | `decisionBrief?: { headline, expectedOutcomes[], risks[], preview?: { kind:"permission_matrix", action, rows:[{role, before, after, note?}] } \| null, engine }` — AI가 생성 |
+| 자동 정책(서버) | CORE 의도 변경은 자동 승인 금지 (INV-09 사람 승인과 일치) |
+
+- fixture: 제안이 예시 시나리오와 정확히 같을 때만 준비된 예시 요약(`engine: "fixture-example"`, "예시 요약 · 실제 AI 아님" 표기). 그 밖에는 분석 판정만 다시 정리(`fixture-rule`), 판단을 지어내지 않음.
+
+## 테스트 (2026-12-05)
+- typecheck · eslint · build 통과.
+- QA `tests/e2e-smoke.mjs`(최신 main 41f9bea 기준): **11 PASS / 0 FAIL**.
+- 브라우저: 게시글 삭제(CORE) → 결정 카드에서 멈춤 → 미리보기 전·후 토글(삭제 버튼 3곳→2곳) → 1회 승인 → 4단계 이해 확인 정상. user.read(MINOR) → 사람 개입 없이 자동 승인. 개요 "결정 대기" → 변경 상세 결정 카드 표시.

@@ -2,7 +2,10 @@
  * 개발용 fixture — 자동 진행 정책(approvalPolicy = "auto") 재현.
  * 팀 결정(2026-12-05): 매번 사람 2단계 승인은 병목이므로 자동 진행, 예외만 사람에게.
  *
- * - 분석 성공 → 영향 대상(연관 미발견 제외)에게 자동 승인·요청 등록
+ * 팀 결정(2026-12-05 오후): 핵심 기획 의도는 사람이 한 번 승인하고, 자잘한 의도는 AI가 알아서 진행.
+ *
+ * - 분석 성공 → 일반(MINOR) 의도면 영향 대상(연관 미발견 제외)에게 자동 승인·요청 등록.
+ *   핵심(CORE) 의도면 멈추고 사람이 결정 카드를 보고 한 번 승인한다 (승인 후 단계는 다시 자동).
  * - 이해 내용 ALIGNED + 수락 + 결과 보고 → 자동 보고 확인
  * - 필수 보고가 모두 확인되면 → 자동 활성화
  * - 확인 요청·이의·오해 가능성·차단은 자동 진행을 멈추고 사람에게 넘긴다.
@@ -10,7 +13,7 @@
  * 실제 서비스에서는 서버가 같은 정책을 실행한다 (클라이언트에서 정책을 우회하지 않음).
  */
 import type { CommonGroundClient } from "../client/client";
-import { handshakeNeedsHuman } from "../intent";
+import { handshakeNeedsHuman, intentImportance } from "../intent";
 import type { ChangeDetail, ImpactFinding, RecipientDTO, RecipientPlanItem, TaskSnapshot } from "../types";
 
 function autoPlan(findings: ImpactFinding[], tasks: TaskSnapshot[]): RecipientPlanItem[] {
@@ -65,6 +68,8 @@ export function withAutoPolicy(base: CommonGroundClient): CommonGroundClient {
       const analysis = d.analysis;
       return safely(d, async () => {
         const snap = await base.getSnapshot(d.change.projectId);
+        // 핵심 의도는 자동 승인하지 않는다: 사람 승인 1회 (결정 카드)
+        if (intentImportance(snap.contracts.find((c) => c.id === d.change.contractId)) === "CORE") return d;
         const plan = autoPlan(analysis.findings, snap.tasks);
         if (plan.length === 0) return d; // 영향 대상이 없으면 자동 승인하지 않고 사람에게
         return base.approve({ changeId, analysisId: analysis.id, expectedRevision: d.change.revision, recipientPlan: plan, excludedFindings: [], decidedBy: "auto_policy" });

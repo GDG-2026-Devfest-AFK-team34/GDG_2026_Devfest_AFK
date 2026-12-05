@@ -6,13 +6,14 @@ import { AgentImpactMap } from "@/components/cg/AgentImpactMap";
 import { ChangeEditor } from "@/components/cg/ChangeEditor";
 import { IntentDiffView } from "@/components/cg/IntentDiff";
 import { DataSourceBanner } from "@/components/cg/DataSourceBanner";
+import { DecisionBriefCard } from "@/components/cg/DecisionBriefCard";
 import { ImpactList } from "@/components/cg/ImpactList";
 import { TopBar } from "@/components/cg/ProjectShell";
 import { RecipientPlanEditor } from "@/components/cg/RecipientPlanEditor";
 import { Badge, Button, Card, InlineError } from "@/components/cg/ui";
 import { errorMessage } from "../client";
 import { useElapsed } from "../hooks";
-import { INTENT_TYPE_LABEL, intentType, isRequirement, parseIntentText } from "../intent";
+import { IMPORTANCE_LABEL, INTENT_TYPE_LABEL, intentImportance, intentType, isRequirement, parseIntentText } from "../intent";
 import { formatTime, RECIPIENT_STATUS, shortId } from "../labels";
 import { SCENARIOS } from "../fixtures/scenarios";
 import { DemoAgentsStep } from "./DemoAgentsStep";
@@ -45,6 +46,7 @@ export default function DemoFlow() {
   const parsedOk = !!parseIntentText(f.activeVersion?.body ?? null, f.proposedText).value;
   const req = isRequirement(f.activeVersion?.body);
   const recipients = f.approved?.recipients ?? [];
+  const importance = intentImportance(f.contract);
   const agentName = (id: string) => f.snapshot?.agents.find((a) => a.id === id)?.displayName ?? id;
 
   return (
@@ -73,7 +75,7 @@ export default function DemoFlow() {
             <div className="mb-4" role="group" aria-label="진행 방식">
               <p className="mb-1 text-sm font-semibold text-cg-navy">진행 방식</p>
               <div className="flex flex-wrap gap-2">
-                {([["manual", "사람 승인", "승인·보고 확인·활성화를 사람이 수행"], ["auto", "자동 진행", "정책이 처리하고 확인 요청·이의·오해 가능성만 사람에게"]] as const).map(([k, label, hint]) => (
+                {([["auto", "자동 진행 (팀 기본)", "일반 의도는 자동, 핵심 의도는 결정 카드로 한 번만 사람 승인"], ["manual", "모두 사람 승인", "승인·보고 확인·활성화를 매번 사람이 수행"]] as const).map(([k, label, hint]) => (
                   <button key={k} type="button" aria-pressed={f.policy === k} onClick={() => f.setPolicy(k)} data-testid={`policy-${k}`}
                     className={`min-h-11 rounded-lg border px-3 py-1 text-left text-sm ${f.policy === k ? "border-cg-teal bg-cg-teal-soft text-cg-teal" : "border-cg-border bg-white text-cg-muted"}`}>
                     <b>{label}</b><span className="block text-xs">{hint}</span>
@@ -87,7 +89,7 @@ export default function DemoFlow() {
             {err && f.error?.step === "load" && <div className="mt-3"><InlineError title={err.title} detail={err.detail} onRetry={f.loadExample} /></div>}
           </Card>
         ) : (
-          <Card title={`1. 현재 ${req ? "요구사항" : "계약"}과 변경안`} actions={<span className="flex gap-1"><Badge tone={req ? "navy" : "neutral"}>{INTENT_TYPE_LABEL[intentType(f.contract)]}</Badge><Badge tone="success">예시 불러옴</Badge></span>}>
+          <Card title={`1. 현재 ${req ? "요구사항" : "계약"}과 변경안`} actions={<span className="flex gap-1"><Badge tone={req ? "navy" : "neutral"}>{INTENT_TYPE_LABEL[intentType(f.contract)]}</Badge><Badge tone={importance === "CORE" ? "warning" : "teal"}>{IMPORTANCE_LABEL[importance].label}</Badge><Badge tone="success">예시 불러옴</Badge></span>}>
             <ChangeEditor baseBody={f.activeVersion?.body ?? null} currentText={f.currentText} currentVersion={f.activeVersion?.version ?? 1} proposedText={f.proposedText} reason={f.reason}
               onProposedChange={f.setProposedText} onReasonChange={f.setReason} disabled={!!f.approved || f.busy !== null} />
             <details className="mt-3 text-sm">
@@ -133,12 +135,18 @@ export default function DemoFlow() {
           <Card title="3. 검토 후 승인">
             {!f.approved ? (
               <div className="space-y-3">
+                {f.analysis.decisionBrief && !f.stale && <DecisionBriefCard brief={f.analysis.decisionBrief} importance={importance} />}
+                {f.policy === "auto" && importance === "CORE" && (
+                  <p className="rounded-lg border border-cg-warning/40 bg-cg-warning-soft p-3 text-sm text-cg-warning">핵심 의도라 자동 진행이 여기서 멈췄습니다. 위 결정 카드를 보고 한 번만 승인하면, 이후 확인·보고·활성화는 자동으로 진행되고 문제가 있을 때만 다시 묻습니다.</p>
+                )}
+                <details className="text-sm"><summary className="cursor-pointer font-semibold text-cg-navy">받는 대상 세부 조정 (선택)</summary><div className="mt-2">
                 <RecipientPlanEditor rows={f.planRows} onChange={f.setPlanRows} findings={f.analysis.findings} tasks={f.snapshot.tasks} agents={f.snapshot.agents} disabled={f.busy !== null} />
+                </div></details>
                 {f.planResult?.invalid && <p className="text-sm text-cg-danger">{f.planResult.invalid}</p>}
                 {f.stale && <p className="text-sm text-cg-warning">입력이 분석 이후 바뀌었습니다. 다시 분석해야 승인할 수 있습니다.</p>}
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <Button variant="primary" busy={f.busy === "approve"} disabled={f.stale || !!f.planResult?.invalid || f.busy !== null} onClick={f.approve} data-testid="demo-approve">
-                    <Send className="h-4 w-4" aria-hidden />검토한 대상에게 변경 요청 등록
+                    <Send className="h-4 w-4" aria-hidden />{f.policy === "auto" && importance === "CORE" ? "핵심 의도 승인 · 이후 자동 진행" : "검토한 대상에게 변경 요청 등록"}
                   </Button>
                   <p className="text-sm text-cg-muted">승인하면 확인 요청이 수신함에 생성됩니다. 적용 중인 계약은 유지됩니다.</p>
                 </div>

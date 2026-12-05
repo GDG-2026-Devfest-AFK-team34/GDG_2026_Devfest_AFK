@@ -13,7 +13,7 @@ type Busy = "load" | "analyze" | "approve" | null;
 export function useDemoFlow() {
   const client = getClient();
   const [scenarioKey, setScenarioKey] = useState(SCENARIOS[0].key);
-  const [policy, setPolicy] = useState<ApprovalPolicy>("manual");
+  const [policy, setPolicy] = useState<ApprovalPolicy>("auto");
   const [snapshot, setSnapshot] = useState<ProjectSnapshot | null>(null);
   const [proposedText, setProposedText] = useState("");
   const [reason, setReason] = useState("");

@@ -9,6 +9,7 @@ import { isRequirement } from "../intent";
 import { analyzeFixture, fixtureHash } from "./fixture-analysis";
 import { needsHuman, recordAck, resolveHandshake, simulateHandshake, targetVersion } from "./fixture-handshake";
 import { analyzeRequirement } from "./fixture-requirement";
+import { buildBrief } from "./fixture-brief";
 import { SCENARIOS } from "./scenarios";
 import { addEvent, changeOf, createProject, findByChange, findByRecipient, getProject, mutate, newId, now, recipientOf, type FixtureProject } from "./fixture-store";
 
@@ -108,7 +109,8 @@ export const fixtureClient: CommonGroundClient = {
         ? analyzeRequirement(c.contractId, base.body, c.proposedBody, p.snapshot.tasks, hints)
         : analyzeFixture(c.contractId, base.body as never, c.proposedBody as never, p.snapshot.tasks);
       const id = newId("analysis");
-      p.analyses.push({ id, changeId, state: "succeeded", proposalRevision: c.proposalRevision, engine: "fixture-rule", error: null, startedAt: now(), finishedAt: now(), ...result });
+      const decisionBrief = buildBrief(c.contractId, c.title, c.proposedBody, result, p.snapshot.tasks);
+      p.analyses.push({ id, changeId, state: "succeeded", proposalRevision: c.proposalRevision, engine: "fixture-rule", error: null, startedAt: now(), finishedAt: now(), decisionBrief, ...result });
       Object.assign(c, { status: "analyzed", revision: c.revision + 1, latestAnalysisId: id });
       addEvent(p, { actor: "분석", action: "영향 분석 완료", target: c.id, result: result.summary, simulated: true });
       return detail(p, changeId);

@@ -52,7 +52,7 @@ export function createProject(): string {
   const contracts: ContractView[] = CONTRACTS.map((c) => {
     const vid = `${c.id}-v1`;
     return {
-      id: c.id, type: c.type, key: c.key, name: c.name, activeVersionId: vid, lastActivatedAt: t,
+      id: c.id, type: c.type, importance: c.importance, key: c.key, name: c.name, activeVersionId: vid, lastActivatedAt: t,
       versions: [{ id: vid, contractId: c.id, version: 1, body: c.body, authorId: "owner", createdAt: t, createdByChangeId: null }],
     };
   });

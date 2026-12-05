@@ -5,7 +5,7 @@ import { ContextDrift } from "@/components/cg/ContextDrift";
 import { IntentDiffView } from "@/components/cg/IntentDiff";
 import { Badge, Card } from "@/components/cg/ui";
 import { structuralDiff } from "../fixtures/fixture-analysis";
-import { INTENT_TYPE_LABEL, intentType, isRequirement } from "../intent";
+import { IMPORTANCE_LABEL, INTENT_TYPE_LABEL, intentImportance, intentType, isRequirement } from "../intent";
 import { CHANGE_STATUS, formatDateTime } from "../labels";
 import type { IntentBody } from "../types";
 import { useProject } from "./ProjectContext";
@@ -34,6 +34,7 @@ export default function ContractsPage() {
           <button key={c.id} type="button" aria-pressed={c.id === intent.id} onClick={() => setSelected(c.id)}
             className={`min-h-11 rounded-lg border px-3 text-left text-sm ${c.id === intent.id ? "border-cg-teal bg-cg-teal-soft font-semibold text-cg-teal" : "border-cg-border bg-white"}`}>
             <Badge tone={intentType(c) === "REQUIREMENT" ? "navy" : "neutral"} className="mr-1">{INTENT_TYPE_LABEL[intentType(c)]}</Badge>
+            <Badge tone={intentImportance(c) === "CORE" ? "warning" : "teal"} className="mr-1">{IMPORTANCE_LABEL[intentImportance(c)].label}</Badge>
             <span className="cg-mono">{c.key}</span> · {c.name}
           </button>
         ))}
