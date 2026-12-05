@@ -5,12 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 // run; STRICT=1 makes them fail. When one starts passing it prints XPASS: delete its entry here.
 // Details + verified patch: docs/QA_RUBRIC_REPORT.md.
 // `match` must fit the exact failure message of the known bug; any other failure in that check is a FAIL.
-export const KNOWN_BUGS = {
-  "6a": {
-    reason: "BUG-1 CommonGroundWorkspace.tsx:117 save effect overwrites localStorage before load",
-    match: /^localStorage overwritten with seed state on reload/,
-  },
-};
+export const KNOWN_BUGS = {};
 const STRICT = process.env.STRICT === "1";
 
 export const results = [];

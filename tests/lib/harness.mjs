@@ -76,24 +76,29 @@ export const sel = {
   ],
   titleInput: (page) => [
     () => page.getByTestId("proposal-title-input"),
+    () => page.getByTestId("proposal-title"),
     () => page.getByLabel(/변경 제목|Change title|Title/i),
     () => page.locator('label:has-text("변경 제목") + input'),
   ],
   afterSpec: (page) => [
     () => page.getByTestId("proposal-after-spec"),
+    () => page.getByTestId("proposal-after"),
     () => page.getByLabel(/After Spec/i),
     () => page.locator('label:has-text("After Spec") + textarea'),
   ],
   runButton: (page) => [
     () => page.getByTestId("run-analysis"),
+    () => page.getByTestId("proposal-submit"),
     () => page.getByRole("button", { name: /영향 분석 실행|Run (Impact|Analysis)|Analyze/i }),
   ],
   resultPanel: (page) => [
     () => page.getByTestId("impact-result"),
-    () => page.locator("div.rounded-xl", { hasText: /영향 분석 결과/ }).filter({ has: page.locator("h2") }),
+    () => page.getByTestId("impact-panel"),
+    () => page.locator("section.rounded-xl, div.rounded-xl", { hasText: /영향 분석 결과/ }).filter({ has: page.locator("h2") }),
   ],
   completeButton: (page) => [
     () => page.getByTestId("inbox-complete"),
+    () => page.locator('[data-testid^="inbox-complete-"]'),
     () => page.getByRole("button", { name: /검증 완료 보고|Report Completion|Complete/i }),
   ],
   approveButton: (page) => [

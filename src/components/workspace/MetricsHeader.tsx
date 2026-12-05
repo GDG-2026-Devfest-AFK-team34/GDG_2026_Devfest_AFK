@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Clock,
   FileCode2,
+  FileText,
   Inbox,
   Layers,
   MessageSquareOff,
@@ -16,6 +17,8 @@ interface MetricsHeaderProps {
   activeTab: TabKey;
   onTabChange: (tab: TabKey) => void;
   metrics: WorkspaceMetrics;
+  exportLabel?: string | null;
+  onExportAgentsMd: () => void;
   onReset: () => void;
 }
 
@@ -31,6 +34,8 @@ export default function MetricsHeader({
   activeTab,
   onTabChange,
   metrics,
+  exportLabel,
+  onExportAgentsMd,
   onReset,
 }: MetricsHeaderProps) {
   const kpis = [
@@ -71,14 +76,14 @@ export default function MetricsHeader({
   return (
     <>
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:gap-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-teal-600 to-teal-800 text-sm font-bold text-white shadow-sm">
               CG
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+                <h1 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-lg">
                   CommonGround
                 </h1>
                 <span className="hidden rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-800 sm:inline">
@@ -90,15 +95,27 @@ export default function MetricsHeader({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            data-testid="reset-workspace"
-            onClick={onReset}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>초기화</span>
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              data-testid="export-agents-md"
+              onClick={onExportAgentsMd}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 sm:px-3"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span>{exportLabel ?? "AGENTS.md"}</span>
+              {!exportLabel && <span className="hidden sm:inline">내보내기</span>}
+            </button>
+            <button
+              type="button"
+              data-testid="reset-workspace"
+              onClick={onReset}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 sm:px-3"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>초기화</span>
+            </button>
+          </div>
         </div>
 
         <nav

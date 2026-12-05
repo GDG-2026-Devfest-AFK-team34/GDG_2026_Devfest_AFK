@@ -133,7 +133,7 @@ try {
     const afterReload = Object.values(await readStorage(page)).join("");
     assert(afterReload.includes(QA_TITLE), "localStorage overwritten with seed state on reload (state lost)");
     await openTab(page, TABS[2]);
-    await page.getByText(QA_TITLE).first().waitFor({ state: "visible", timeout: 5000 });
+    await page.getByRole("heading", { name: QA_TITLE }).first().waitFor({ state: "visible", timeout: 5000 });
     return "custom proposal visible after reload";
   });
 

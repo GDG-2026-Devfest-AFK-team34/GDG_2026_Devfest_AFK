@@ -102,7 +102,7 @@ export default function SharedMemoryPanel({ decisions, contracts, onAddDecision 
             Claude Code·Codex·Cursor 등 모든 에이전트가 같은 의도를 읽도록 1-click 복사 & 다운로드.
           </p>
           <div className="mt-3 grid gap-2">
-            <button type="button" data-testid="export-agents-md" onClick={() => void exportFile("md")} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+            <button type="button" data-testid="memory-export-agents-md" onClick={() => void exportFile("md")} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
               <FileText className="h-3.5 w-3.5" /> AGENTS.md 복사 & 다운로드
               <Download className="h-3 w-3 text-slate-400" />
             </button>

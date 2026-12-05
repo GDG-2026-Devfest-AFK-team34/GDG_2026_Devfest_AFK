@@ -11,6 +11,7 @@ import { analyzeChangeImpact } from "@/lib/impact-engine";
 import type { ApprovalStatus, ChangeProposal, SharedDecision } from "@/types/commonground";
 import AgentInboxPanel from "./workspace/AgentInboxPanel";
 import ContractRegistryPanel from "./workspace/ContractRegistryPanel";
+import { buildAgentsMarkdown, copyAndDownload } from "./workspace/exporters";
 import HumanDashboardPanel from "./workspace/HumanDashboardPanel";
 import ImpactGraphPanel from "./workspace/ImpactGraphPanel";
 import type { InboxPatch } from "./workspace/InboxItemCard";
@@ -37,6 +38,7 @@ export default function CommonGroundWorkspace() {
   const [selectedProposalId, setSelectedProposalId] = useState("prop-initial-user-api");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [lastSource, setLastSource] = useState<AnalysisSource | null>(null);
+  const [exportLabel, setExportLabel] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
   // Restore after mount (SSR renders deterministic seed state → no hydration mismatch).
@@ -132,6 +134,16 @@ export default function CommonGroundWorkspace() {
     setDecisions((prev) => upsertDecision(prev, draft, now));
   }
 
+  async function handleExportAgentsMd() {
+    const copied = await copyAndDownload(
+      "AGENTS.md",
+      buildAgentsMarkdown(decisions, contracts),
+      "text/markdown"
+    );
+    setExportLabel(copied ? "AGENTS.md 복사 완료" : "AGENTS.md 다운로드 완료");
+    setTimeout(() => setExportLabel(null), 2000);
+  }
+
   function handleReset() {
     const initial = createInitialProposal();
     setProposals([initial]);
@@ -152,6 +164,8 @@ export default function CommonGroundWorkspace() {
         activeTab={activeTab}
         onTabChange={setActiveTab}
         metrics={metrics}
+        exportLabel={exportLabel}
+        onExportAgentsMd={() => void handleExportAgentsMd()}
         onReset={handleReset}
       />
 
