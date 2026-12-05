@@ -1,100 +1,229 @@
+/**
+ * Stateless Remote MCP Endpoint (`/api/mcp`, CG-09 / MCP-01 / INV-01 / INV-09).
+ *
+ * - `GET /api/mcp`: Public discovery metadata (12 agent tools, Bearer scheme, Antigravity snippet).
+ * - `POST /api/mcp`: JSON-RPC 2.0 (`initialize`, `notifications/initialized`, `ping`,
+ *   `tools/list`, `tools/call`).
+ * - `tools/call` strictly enforces `Authorization: Bearer <AGENT_TOKEN>` via
+ *   `resolveAgentBearerAuth(request)` and directly invokes `src/server/services/*`
+ *   via `handleMcpToolCall` (never HTTP-calls `/api/v1/*`, never exposes owner actions).
+ */
+
+import { randomUUID } from "node:crypto";
 import { NextResponse, connection } from "next/server";
-import { isGeminiConfigured, GEMINI_MODEL } from "@/lib/gemini";
-import { executeTool } from "@/lib/mcp/executor";
-import { getState } from "@/lib/mcp/store";
-import { MCP_TOOLS } from "@/lib/mcp/tools";
-import { isObj } from "@/lib/request-guards";
-
-const SERVER_INFO = { name: "commonground-mcp", title: "CommonGround Intent Sync", version: "0.2.0" };
-const PROTOCOL_VERSION = "2025-06-18";
-
-function status() {
-  const st = getState();
-  const gemini = isGeminiConfigured();
-  return {
-    ok: true,
-    analysisMode: gemini ? "gemini" : "hybrid-deterministic",
-    geminiConfigured: gemini,
-    geminiModel: gemini ? GEMINI_MODEL : null,
-    agents: st.agents.length,
-    tasks: st.tasks.length,
-    proposals: st.proposals.length,
-    openInboxItems: st.proposals.flatMap((p) => p.inboxItems).filter((i) => i.status !== "completed").length,
-    instanceStartedAt: st.startedAt,
-    storage: "in-memory (zero external DB; resets on cold start)",
-  };
-}
-
-/** GET /api/mcp — tool catalogue + live server status. */
-export async function GET() {
-  await connection();
-  return NextResponse.json({
-    server: { ...SERVER_INFO, protocolVersion: PROTOCOL_VERSION },
-    status: status(),
-    tools: MCP_TOOLS,
-    usage: {
-      simple: 'POST /api/mcp { "tool": "get_inbox", "arguments": { "agentId": "agent-fe" } }',
-      jsonRpc: 'POST /api/mcp { "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "get_context", "arguments": {} } }',
-    },
-  });
-}
+import { isDomainError } from "@/domain";
+import { resolveAgentBearerAuth } from "@/server/auth";
+import {
+  handleMcpToolCall,
+  MCP_AGENT_TOOLS,
+  MCP_INSTRUCTIONS,
+  MCP_PROTOCOL_VERSION,
+  MCP_SERVER_INFO,
+} from "@/server/mcp";
 
 type RpcId = string | number | null;
-const rpcResult = (id: RpcId, result: unknown) => NextResponse.json({ jsonrpc: "2.0", id, result });
-const rpcError = (id: RpcId, code: number, message: string) =>
-  NextResponse.json({ jsonrpc: "2.0", id, error: { code, message } });
 
-async function handleJsonRpc(body: Record<string, unknown>) {
-  const id: RpcId = typeof body.id === "string" || typeof body.id === "number" ? body.id : null;
-  const params = isObj(body.params) ? body.params : {};
-  switch (body.method) {
-    case "initialize":
-      return rpcResult(id, {
-        protocolVersion: PROTOCOL_VERSION,
-        capabilities: { tools: { listChanged: false } },
-        serverInfo: SERVER_INFO,
-        instructions: "Call get_context before work, propose_change for contract/policy changes, then get_inbox → respond_to_change → report_completion.",
-      });
-    case "notifications/initialized":
-      return new NextResponse(null, { status: 202 });
-    case "ping":
-      return rpcResult(id, {});
-    case "tools/list":
-      return rpcResult(id, { tools: MCP_TOOLS });
-    case "tools/call": {
-      const outcome = await executeTool(params.name, params.arguments);
-      const payload = outcome.ok ? outcome.result : { error: outcome.error, status: outcome.status };
-      return rpcResult(id, {
-        content: [{ type: "text", text: JSON.stringify(payload) }],
-        structuredContent: payload,
-        isError: !outcome.ok,
-      });
+function createRequestId(): string {
+  return `mcp_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function baseHeaders(requestId: string, extra?: Record<string, string>): Headers {
+  const headers = new Headers({
+    "Cache-Control": "no-store",
+    "X-Request-Id": requestId,
+  });
+  if (extra) {
+    for (const [k, v] of Object.entries(extra)) {
+      headers.set(k, v);
     }
-    default:
-      return rpcError(id, -32601, `Method not found: ${String(body.method)}`);
+  }
+  return headers;
+}
+
+function rpcResult(id: RpcId, result: unknown, requestId: string, status = 200): NextResponse {
+  return NextResponse.json(
+    { jsonrpc: "2.0", id, result },
+    { status, headers: baseHeaders(requestId) },
+  );
+}
+
+function rpcError(
+  id: RpcId,
+  code: number,
+  message: string,
+  requestId: string,
+  options: { status?: number; data?: Record<string, unknown>; headers?: Record<string, string> } = {},
+): NextResponse {
+  return NextResponse.json(
+    {
+      jsonrpc: "2.0",
+      id,
+      error: {
+        code,
+        message,
+        ...(options.data ? { data: options.data } : {}),
+      },
+    },
+    {
+      status: options.status ?? 200,
+      headers: baseHeaders(requestId, options.headers),
+    },
+  );
+}
+
+function resolvePublicMcpUrl(request: Request): string {
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0].trim();
+  const forwardedHost =
+    request.headers.get("x-forwarded-host")?.split(",")[0].trim() ||
+    request.headers.get("host")?.trim();
+
+  if (forwardedHost) {
+    const proto =
+      forwardedProto ||
+      (forwardedHost.startsWith("localhost") || forwardedHost.startsWith("127.0.0.1")
+        ? "http"
+        : "https");
+    return `${proto}://${forwardedHost}/api/mcp`;
+  }
+
+  try {
+    const url = new URL(request.url);
+    return `${url.origin}/api/mcp`;
+  } catch {
+    return "https://YOUR_DEPLOYMENT/api/mcp";
   }
 }
 
-/**
- * POST /api/mcp
- * - Simple: { tool, arguments? } → { ok, tool, result } (or { ok: false, error })
- * - JSON-RPC 2.0 MCP: initialize, tools/list, tools/call, ping
- */
-export async function POST(request: Request) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: "JSON 본문을 해석할 수 없습니다." }, { status: 400 });
-  }
-  if (!isObj(body)) {
-    return NextResponse.json({ ok: false, error: "요청 본문은 JSON 객체여야 합니다." }, { status: 400 });
-  }
-  if (body.jsonrpc === "2.0") return handleJsonRpc(body);
+/** GET /api/mcp — Public MCP discovery metadata (no secrets, no state mutation). */
+export async function GET(request: Request) {
+  await connection();
+  const requestId = createRequestId();
+  const serverUrl = resolvePublicMcpUrl(request);
 
-  const outcome = await executeTool(body.tool, body.arguments);
-  if (!outcome.ok) {
-    return NextResponse.json({ ok: false, tool: body.tool ?? null, error: outcome.error }, { status: outcome.status });
+  return NextResponse.json(
+    {
+      server: MCP_SERVER_INFO,
+      protocolVersion: MCP_PROTOCOL_VERSION,
+      toolCount: MCP_AGENT_TOOLS.length,
+      tools: MCP_AGENT_TOOLS,
+      authScheme: "Bearer <AGENT_TOKEN>",
+      ownerActionsExposed: false,
+      antigravitySetup: {
+        mcpServers: {
+          commonground: {
+            serverUrl,
+            headers: {
+              Authorization: "Bearer YOUR_AGENT_TOKEN",
+            },
+          },
+        },
+      },
+    },
+    {
+      status: 200,
+      headers: baseHeaders(requestId),
+    },
+  );
+}
+
+/** POST /api/mcp — Stateless JSON-RPC 2.0 MCP transport. */
+export async function POST(request: Request) {
+  const requestId = createRequestId();
+
+  let rawBody: unknown;
+  try {
+    rawBody = await request.json();
+  } catch {
+    return rpcError(null, -32700, "Parse error: request body must be valid JSON.", requestId, {
+      status: 400,
+    });
   }
-  return NextResponse.json({ ok: true, tool: body.tool, result: outcome.result });
+
+  if (!isPlainObject(rawBody)) {
+    return rpcError(null, -32600, "Invalid Request: expected a JSON-RPC 2.0 object.", requestId, {
+      status: 400,
+    });
+  }
+
+  const id: RpcId =
+    typeof rawBody.id === "string" || typeof rawBody.id === "number" ? rawBody.id : null;
+
+  if (rawBody.jsonrpc !== "2.0" || typeof rawBody.method !== "string" || !rawBody.method.trim()) {
+    return rpcError(
+      id,
+      -32600,
+      'Invalid Request: "jsonrpc" must be "2.0" and "method" must be a non-empty string.',
+      requestId,
+      { status: 400 },
+    );
+  }
+
+  const method = rawBody.method.trim();
+  const params = rawBody.params === undefined ? {} : rawBody.params;
+
+  switch (method) {
+    case "initialize":
+      return rpcResult(
+        id,
+        {
+          protocolVersion: MCP_PROTOCOL_VERSION,
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: MCP_SERVER_INFO,
+          instructions: MCP_INSTRUCTIONS,
+        },
+        requestId,
+      );
+
+    case "notifications/initialized":
+      return new NextResponse(null, { status: 202, headers: baseHeaders(requestId) });
+
+    case "ping":
+      return rpcResult(id, {}, requestId);
+
+    case "tools/list":
+      return rpcResult(id, { tools: MCP_AGENT_TOOLS }, requestId);
+
+    case "tools/call": {
+      let agentCtx;
+      try {
+        agentCtx = await resolveAgentBearerAuth(request);
+      } catch (err) {
+        if (isDomainError(err)) {
+          return rpcError(id, -32001, err.message, requestId, {
+            status: err.httpStatus,
+            data: { code: err.code, retryable: false },
+            headers:
+              err.httpStatus === 401
+                ? { "WWW-Authenticate": 'Bearer realm="commonground-mcp"' }
+                : undefined,
+          });
+        }
+        return rpcError(id, -32001, "Authentication failed.", requestId, {
+          status: 401,
+          data: { code: "UNAUTHORIZED", retryable: false },
+          headers: { "WWW-Authenticate": 'Bearer realm="commonground-mcp"' },
+        });
+      }
+
+      if (!isPlainObject(params) || typeof params.name !== "string" || !params.name.trim()) {
+        return rpcError(
+          id,
+          -32602,
+          'Invalid params: "params.name" must be a non-empty tool name string.',
+          requestId,
+          { status: 400 },
+        );
+      }
+
+      const toolResult = await handleMcpToolCall(agentCtx, params.name, params.arguments);
+      return rpcResult(id, toolResult, requestId);
+    }
+
+    default:
+      return rpcError(id, -32601, `Method not found: ${method}`, requestId, { status: 200 });
+  }
 }
