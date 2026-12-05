@@ -47,7 +47,7 @@
 
 ## 남은 문제 / 확인 못한 것
 - **file:// 로 직접 여는 경우는 확인하지 못함** (검증용 브라우저 창이 file:// 페이지를 정적 스냅샷으로만 보여줌). 코드상으로는 `mock-data.js` 내장 사본으로 대체되도록 되어 있음 → 실제 Chrome에서 한 번 열어볼 것
-- **git**: 상위 폴더가 git 저장소가 아니어서 `frontend/` 안에서 `git init` 후 `frontend` 브랜치에 커밋함. 원격(remote)이 없어 **push는 하지 않음**. 팀 저장소에 합칠 때 이 폴더를 옮기거나 remote를 추가해야 함
+- **git**: 팀 저장소 https://github.com/GDG-2026-Devfest-AFK-team34/GDG_2026_Devfest_AFK 의 `frontend` 브랜치에 push 완료 (`main`에는 아직 병합 안 함 – PR로 합칠 것)
 - 초기화 버튼은 프론트 상태만 되돌림 (실제 API 모드에서 서버 상태는 그대로)
 - 데모 제안 내용(`demoChange`)은 실제 API 모드에서도 mock-data에서 가져옴
 - 좁은 화면(1100px 미만)에서는 1단 세로 배치
