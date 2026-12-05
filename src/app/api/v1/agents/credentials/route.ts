@@ -35,6 +35,7 @@ export async function POST(request: Request) {
     const error = e instanceof BusinessError ? e
       : e instanceof z.ZodError ? new BusinessError("INVALID_INPUT", "Request did not match the API schema", e.issues)
       : new BusinessError("INTERNAL_ERROR");
+    if (error !== e && error.code === "INTERNAL_ERROR") console.error("[commonground/auth] credential issuance failed:", e instanceof Error ? e.message : e);
     return Response.json(
       { error: { code: error.code, message: error.message, retryable: httpStatus[error.code] >= 500, details: error.details }, meta: { requestId } },
       { status: httpStatus[error.code], headers },

@@ -15,7 +15,7 @@ import type { z } from "zod";
 import type { AuthAdapter, ConnectSchema, DemoSessionSchema } from "@/domain/api";
 import type { AuthContext } from "@/domain/contracts";
 import type { Database, Sql } from "@/server/repositories/postgres";
-import { ensure, event, one } from "@/server/services/core";
+import { BusinessError, ensure, event, one } from "@/server/services/core";
 import { seedDemo } from "@/server/services/demo-seed";
 import { intentReads } from "@/server/services/read-model";
 import {
@@ -29,6 +29,8 @@ import {
 const DEMO_TTL_SECONDS = 2 * 60 * 60;
 const DEFAULT_SESSION_SECONDS = 24 * 60 * 60;
 const MAX_AGENTS_PER_PROJECT = 24;
+const MAX_TX_ATTEMPTS = 3;
+const SERIALIZATION_FAILURE = "40001";
 
 type CredentialRow = {
   project_id: string;
@@ -38,7 +40,7 @@ type CredentialRow = {
   demo: boolean;
   seconds_left: number | null;
 };
-type ActivitySource = "mcp" | "agent_rest";
+type ActivitySource = "mcp" | "agent_rest" | "browser_simulated";
 
 export interface IssuedAgentCredential {
   projectId: string;
@@ -67,9 +69,22 @@ async function findCredential(q: Sql, token: string): Promise<CredentialRow | un
 
 function toContext(row: CredentialRow, activitySource: ActivitySource): AuthContext {
   const base = { projectId: row.project_id, actorId: row.actor_id, demo: row.demo };
-  return row.role === "agent" && row.agent_id
-    ? { ...base, role: "agent", actorKind: "agent", agentId: row.agent_id, activitySource }
-    : { ...base, role: "owner", actorKind: "human", agentId: null };
+  if (row.role === "owner") return { ...base, role: "owner", actorKind: "human", agentId: null };
+  // Fail closed: an agent credential without an agent must never resolve to the owner.
+  ensure(row.role === "agent" && row.agent_id, "UNAUTHENTICATED", "Malformed credential");
+  return { ...base, role: "agent", actorKind: "agent", agentId: row.agent_id, activitySource };
+}
+
+/** Same policy as `mutate()`: a repeatable-read transaction that loses a race on the project row is retried. */
+async function retrySerialization<T>(run: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      if ((error as { code?: string }).code !== SERIALIZATION_FAILURE) throw error;
+      if (attempt >= MAX_TX_ATTEMPTS) throw new BusinessError("SERVICE_UNAVAILABLE", "The project is busy; retry the request");
+    }
+  }
 }
 
 const cache = new WeakMap<Database, DurableAuthAdapter>();
@@ -79,13 +94,15 @@ export function durableAuth(db: Database): DurableAuthAdapter {
   if (existing) return existing;
   const adapter: DurableAuthAdapter = {
     async resolve(request) {
-      const token = request.headers.has("authorization")
-        ? extractBearerToken(request)
-        : extractSessionCookieToken(request);
+      const fromHeader = request.headers.has("authorization");
+      const token = fromHeader ? extractBearerToken(request) : extractSessionCookieToken(request);
       ensure(token, "UNAUTHENTICATED", "Missing or malformed credential");
       const row = await db.tx((q) => findCredential(q, token));
       ensure(row, "UNAUTHENTICATED", "Unknown, expired or revoked credential");
-      return toContext(row, new URL(request.url).pathname.endsWith("/api/mcp") ? "mcp" : "agent_rest");
+      // An agent token held in a browser cookie is a person acting as the agent, not the external agent.
+      const source: ActivitySource = !fromHeader ? "browser_simulated"
+        : new URL(request.url).pathname.endsWith("/api/mcp") ? "mcp" : "agent_rest";
+      return toContext(row, source);
     },
 
     async startDemo(request, input: z.infer<typeof DemoSessionSchema>) {
@@ -125,7 +142,7 @@ export function durableAuth(db: Database): DurableAuthAdapter {
     async issueAgentCredential(ctx, input) {
       ensure(ctx.role === "owner", "FORBIDDEN", "Only the project owner can issue agent credentials");
       const token = generateOpaqueToken("cg_agent");
-      return db.tx(async (q) => {
+      return retrySerialization(() => db.tx(async (q) => {
         const p = await one<{ expires_at: Date | string | null }>(
           q,
           "select expires_at from cg.projects where id=$1 and (expires_at is null or expires_at>now()) for update",
@@ -147,7 +164,7 @@ export function durableAuth(db: Database): DurableAuthAdapter {
         );
         await event(q, ctx, "agent", agentId, "agent.credential_issued");
         return { projectId: ctx.projectId, agentId, token, expiresAt };
-      });
+      }));
     },
   };
   cache.set(db, adapter);

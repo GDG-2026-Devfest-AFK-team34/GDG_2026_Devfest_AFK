@@ -29,7 +29,7 @@ Everything below describes the durable backend.
 | `respond_to_change` | `writes.respond` | `acknowledge` needs the exact `targetVersionId` and a handshake; `start`, `block`, `resume` |
 | `acknowledge_intent` | `writes.acknowledgeActive` | Explicit acknowledgement of the active version of an intent |
 | `report_completion` | `writes.report` | Implementation and test evidence. `reported` is not `confirmed` |
-| `get_updates` | `reads.events` | Audit events after a cursor |
+| `get_updates` | `reads.events` | Audit events after a cursor. Project-wide, the same view as `GET /api/v1/events` |
 
 Not tools, by design: approve, reject, confirm a report, request changes, resolve a handshake, activate.
 These are owner decisions. The services also reject them for an agent credential, so a client that
@@ -41,8 +41,9 @@ Reading is never an acknowledgement. `get_context` and `get_inbox` leave drift u
 MCP does not wake an inactive agent. State is a persisted inbox; agents poll it with explicit tool calls
 before starting a task and at checkpoints.
 
-Every write is idempotent: an identical retry returns the stored result. Pass `idempotencyKey` only if
-you want to control the key yourself.
+Writes accept an optional `idempotencyKey`. Send the same key again only to retry a call whose result
+you did not see: the stored result is returned. Without a key every call is a new request that acts
+on the current state (state-changing tools still check `expectedRevision`).
 
 ## Getting an agent token
 
@@ -63,6 +64,10 @@ curl -sS -b cookies.txt -X POST "$APP_ORIGIN/api/v1/agents/credentials" \
 ```
 
 `Origin` must equal the origin the server sees (`APP_ORIGIN`). An agent token cannot call this endpoint.
+
+Only a call that carries the token in the `Authorization` header is recorded as real agent activity
+(`mcp` or `agent_rest`). An agent token placed in a browser session with `POST /api/v1/session/connect`
+is recorded as `browser_simulated`, and the dashboard shows it as simulated.
 
 ## Client setup
 
@@ -124,7 +129,7 @@ evidence."
 | --- | --- | --- |
 | `DATABASE_URL` | for durable mode | Server-only Postgres connection string. Apply `supabase/migrations/202612050001_intent.sql` first |
 | `APP_ORIGIN` | yes in production | Exact public origin; owner writes are rejected unless `Origin` matches |
-| `TOKEN_HASH_SECRET` | yes in production | At least 16 characters. Must stay the same across deploys and instances, or issued tokens stop resolving |
+| `TOKEN_HASH_SECRET` | set it in production | At least 16 characters; keep it identical across deploys and instances, or issued tokens stop resolving. If it is missing the server only logs a warning and uses a development secret that is public in the source |
 
 The impact analyzer is a separate adapter (`ImpactAnalyzer` in `src/server/services/integration.ts`),
 owned by the AI engine. Until it is wired, `analyze_change` and `POST /changes/:id/analyze` answer
@@ -172,5 +177,9 @@ with an injected analyzer double.
 - No endpoint to revoke or rotate a token yet (`cg.credentials.revoked_at` exists and is honoured).
 - Demo projects and their tokens expire after two hours.
 - The web UI has no button for issuing agent tokens; use the REST call above.
+- `POST /agents/credentials` and `POST /demo/session` are not idempotent: a retried call creates another
+  agent or another demo project. Expired demo projects are not cleaned up.
+- `demo/session` and `session/connect` have no Origin check of their own; they rely on the CORS
+  preflight forced by the required `Idempotency-Key` header.
 - Prototype-only routes (`/api/v1/dev/bootstrap`, `POST /recipients/:id/handshake`, auto approval
   policy) do not exist in the durable API and answer `NOT_FOUND` or `INVALID_INPUT` in durable mode.

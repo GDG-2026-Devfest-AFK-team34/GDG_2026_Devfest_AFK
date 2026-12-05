@@ -9,20 +9,23 @@
  * MCP does not wake an inactive agent. Coordination is a persisted inbox plus
  * explicit tool calls.
  */
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import * as api from "@/domain/api";
 import { revision, uuid } from "@/domain/contracts";
 import type { AuthContext } from "@/domain/contracts";
-import { BusinessError, canonical, ensure, hash } from "@/server/services/core";
+import { BusinessError, ensure } from "@/server/services/core";
 import { backend } from "@/server/services/integration";
 import { changeDto, dto, recipientDto } from "@/server/services/read-model";
 
 type Backend = ReturnType<typeof backend>;
 
 const idempotencyKey = api.IdempotencyKeySchema.optional()
-  .describe("Optional. An identical retry is already idempotent without it.");
+  .describe("Optional. Send the same key again only to retry a call whose result you did not see: the stored result is returned. Without a key every call is a new request.");
 const reason = z.string().trim().min(1).max(4000);
 const limit = z.number().int().min(1).max(100).optional();
+/** Recipient states in which the agent still has something to do on an approved change. */
+const AGENT_ACTION_STATUSES = ["pending", "acknowledged", "in_progress", "blocked"];
 
 const inputs = {
   register_agent: api.RegisterAgentSchema.extend({ idempotencyKey }),
@@ -92,7 +95,7 @@ const handlers: Handlers = {
     return {
       me: { projectId: c.projectId, agentId: c.agentId },
       ...context,
-      openRequests: inbox.filter((r) => r.status !== "confirmed").length,
+      openRequests: inbox.filter((r) => r.change_status === "approved" && AGENT_ACTION_STATUSES.includes(String(r.status))).length,
       note: "Reading context is not an acknowledgement. Use respond_to_change or acknowledge_intent.",
     };
   },
@@ -145,6 +148,7 @@ export function toMcpError(e: unknown): { code: api.ErrorCode; message: string; 
   const error = e instanceof BusinessError ? e
     : e instanceof z.ZodError ? new BusinessError("INVALID_INPUT", "Arguments did not match the tool schema", e.issues)
     : new BusinessError("INTERNAL_ERROR");
+  if (error !== e && error.code === "INTERNAL_ERROR") console.error("[commonground/mcp] unexpected error:", e instanceof Error ? e.message : e);
   return { code: error.code, message: error.message, status: api.httpStatus[error.code], details: error.details };
 }
 
@@ -168,7 +172,9 @@ export async function callDurableMcpTool(c: AuthContext, name: string, rawArgs: 
     ensure(Object.hasOwn(inputs, name), "NOT_FOUND", `Unknown tool: ${name}`);
     const tool = name as ToolName;
     const { idempotencyKey: supplied, ...input } = inputs[tool].parse(rawArgs ?? {}) as Record<string, unknown>;
-    const key = typeof supplied === "string" ? supplied : `mcp-${hash(canonical({ tool, input })).slice(0, 48)}`;
+    // No derived key: a key computed from the arguments would replay a stored result (or a stored
+    // provider failure) for a legitimate repeat call after the state has moved on.
+    const key = typeof supplied === "string" ? supplied : `mcp-${randomUUID()}`;
     const run = handlers[tool] as (c: AuthContext, input: unknown, key: string, b: Backend) => Promise<unknown>;
     return result({ data: await run({ ...c, activitySource: "mcp" }, input, key, getBackend()) }, false);
   } catch (e) {

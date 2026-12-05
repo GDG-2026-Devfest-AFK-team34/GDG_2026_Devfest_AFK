@@ -1,12 +1,13 @@
 /**
  * Stateless Remote MCP Endpoint (`/api/mcp`, CG-09 / MCP-01 / INV-01 / INV-09).
  *
- * - `GET /api/mcp`: Public discovery metadata (12 agent tools, Bearer scheme, Antigravity snippet).
+ * - `GET /api/mcp`: Public discovery metadata (agent tools of the active backend, Bearer scheme, Antigravity snippet).
  * - `POST /api/mcp`: JSON-RPC 2.0 (`initialize`, `notifications/initialized`, `ping`,
  *   `tools/list`, `tools/call`).
- * - `tools/call` strictly enforces `Authorization: Bearer <AGENT_TOKEN>` via
- *   `resolveAgentBearerAuth(request)` and directly invokes `src/server/services/*`
- *   via `handleMcpToolCall` (never HTTP-calls `/api/v1/*`, never exposes owner actions).
+ * - `tools/call` strictly enforces `Authorization: Bearer <AGENT_TOKEN>` and invokes the services
+ *   directly (never HTTP-calls `/api/v1/*`, never exposes owner actions). With `DATABASE_URL`:
+ *   `resolveDurableMcpContext` + `callDurableMcpTool` on the Postgres-backed services (11 tools).
+ *   Without it: `resolveAgentBearerAuth` + `handleMcpToolCall` on the in-memory prototype (12 tools).
  */
 
 import { randomUUID } from "node:crypto";
