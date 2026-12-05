@@ -116,5 +116,11 @@ window.CG_MOCK_EMBEDDED = {
         ]
       }
     ]
+  },
+  "demoConflict": {
+    "agent": "backend",
+    "field_from": "user.name",
+    "field_to": "user.full_name",
+    "reason": "DB 컬럼명(full_name)과 맞추기 위해 snake_case로 변경"
   }
 };

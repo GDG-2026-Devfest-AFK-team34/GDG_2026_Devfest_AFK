@@ -66,13 +66,18 @@
   window.CG_API = {
     isMock: () => usingMock,
     onFallback: (fn) => listeners.push(fn),
+    // 실제 API 다시 시도 (USE_MOCK=false 일 때만 의미 있음)
+    resetMode: () => { usingMock = !!cfg.USE_MOCK; },
 
     getContext: () => withFallback(
       () => request("GET", "/api/context"),
       (m) => clone(m.context)
     ),
 
-    getDemoChange: async () => clone((await loadMock()).demoChange),
+    getDemoChange: async (kind) => {
+      const m = await loadMock();
+      return clone(kind === "conflict" && m.demoConflict ? m.demoConflict : m.demoChange);
+    },
 
     proposeChange: (change) => withFallback(
       () => request("POST", "/api/changes", change),

@@ -17,7 +17,9 @@
     </div>
     <div class="top-actions">
       <span id="demoBadge" class="demo-badge" hidden>데모 데이터로 표시 중</span>
+      <button id="reconnectBtn" class="btn ghost small" type="button" hidden>실제 API 재연결</button>
       <button id="resetBtn" class="btn ghost" type="button">초기화</button>
+      <button id="runConflictBtn" class="btn ghost" type="button" title="공유 결정(camelCase)을 어기는 변경 제안">⚠ 충돌 시나리오</button>
       <button id="runDemoBtn" class="btn primary" type="button">▶ 데모 시나리오 실행</button>
     </div>
   </header>
@@ -30,7 +32,8 @@
         <span class="metric-arrow">→</span>
         <span class="metric-new">CommonGround <b>약 1분</b></span>
       </div>
-      <div class="metric-note">(추정치)</div>
+      <div class="metric-note">(추정치) · 메신저로 한 명씩 알리고 누락 위험 → 제안 1번으로 모든 에이전트 동시 분석·전달</div>
+      <div id="liveStats" class="live-stats"></div>
     </div>
     <ol class="flow" id="flow">
       <li data-step="propose"><span class="num">1</span>제안</li>
