@@ -28,13 +28,25 @@ function autoPlan(findings: ImpactFinding[], tasks: TaskSnapshot[]): RecipientPl
 export function withAutoPolicy(base: CommonGroundClient): CommonGroundClient {
   const isAuto = async (projectId: string) => (await base.getSnapshot(projectId)).project.approvalPolicy === "auto";
 
+  /** 자동 후속 단계 실패는 앞서 저장된 결과를 가리지 않는다: 실패하면 사람 처리로 남긴다 */
+  async function safely<T>(fallback: T, step: () => Promise<T>): Promise<T> {
+    try { return await step(); } catch (e) { console.warn("자동 정책 단계를 건너뜀 (사람 처리로 남김)", e); return fallback; }
+  }
+
   async function tryActivate(changeId: string): Promise<void> {
-    const d = await base.getChange(changeId);
-    if (d.change.status !== "approved" || !(await isAuto(d.change.projectId))) return;
-    if ((await base.getActivationReadiness(changeId)).ready) await base.activate(changeId, d.change.revision, "auto_policy");
+    await safely(undefined, async () => {
+      const d = await base.getChange(changeId);
+      if (d.change.status !== "approved" || !(await isAuto(d.change.projectId))) return;
+      // 쓰기 직전에 준비 여부를 다시 확인한다 (서버도 activate에서 재검증)
+      if ((await base.getActivationReadiness(changeId)).ready) await base.activate(changeId, d.change.revision, "auto_policy");
+    });
   }
 
   async function tryConfirm(r: RecipientDTO): Promise<RecipientDTO> {
+    return safely(r, () => confirmIfAligned(r));
+  }
+
+  async function confirmIfAligned(r: RecipientDTO): Promise<RecipientDTO> {
     const hs = r.handshake;
     const d = await base.getChange(r.changeId);
     if (!(await isAuto(d.change.projectId))) return r;
@@ -50,8 +62,13 @@ export function withAutoPolicy(base: CommonGroundClient): CommonGroundClient {
     async analyze(changeId, expectedRevision): Promise<ChangeDetail> {
       const d = await base.analyze(changeId, expectedRevision);
       if (d.analysis?.state !== "succeeded" || d.change.status !== "analyzed" || !(await isAuto(d.change.projectId))) return d;
-      const snap = await base.getSnapshot(d.change.projectId);
-      return base.approve({ changeId, analysisId: d.analysis.id, expectedRevision: d.change.revision, recipientPlan: autoPlan(d.analysis.findings, snap.tasks), excludedFindings: [], decidedBy: "auto_policy" });
+      const analysis = d.analysis;
+      return safely(d, async () => {
+        const snap = await base.getSnapshot(d.change.projectId);
+        const plan = autoPlan(analysis.findings, snap.tasks);
+        if (plan.length === 0) return d; // 영향 대상이 없으면 자동 승인하지 않고 사람에게
+        return base.approve({ changeId, analysisId: analysis.id, expectedRevision: d.change.revision, recipientPlan: plan, excludedFindings: [], decidedBy: "auto_policy" });
+      });
     },
     async confirm(recipientId, expectedRevision, reportHash, note, by) {
       const r = await base.confirm(recipientId, expectedRevision, reportHash, note, by);

@@ -74,18 +74,18 @@ export function analyzeRequirement(
 }
 
 /**
- * 이해 내용이 바뀐 규칙의 핵심(새로 추가된 단어)을 모두 언급하는지 검사한다.
- * 참고용 판단이다. 언급이 있어도 올바른 구현을 보장하지 않는다.
+ * 키워드 대조(규칙 기반 휴리스틱): 이해 내용(understoodIntent)에 바뀐 규칙의 새 단어가 모두 나오는지만 본다.
+ * 적용 계획의 단어로 이해 내용의 누락을 가리지 않는다. 동의어·부정·"만" 같은 범위 표현은 판별하지 못한다.
+ * 참고용 관찰이며 의미 검증이 아니다.
  */
-export function checkAlignment(keyPoints: string[], understood: string, plans: string[]): AlignmentCheck {
-  const text = `${understood} ${plans.join(" ")}`;
+export function checkAlignment(keyPoints: string[], understood: string): AlignmentCheck {
   const at = new Date().toISOString();
   if (!understood.trim() || keyPoints.length === 0) {
-    return { verdict: "INSUFFICIENT_EVIDENCE", reasons: ["이해 내용 또는 비교할 변경 핵심이 부족합니다."], missingPoints: [], engine: "fixture-rule", checkedAt: at };
+    return { verdict: "INSUFFICIENT_EVIDENCE", reasons: ["이해 내용 또는 대조할 변경 핵심 단어가 없습니다."], missingPoints: [], engine: "fixture-rule", checkedAt: at };
   }
-  const missing = keyPoints.filter((k) => !norm(text).includes(norm(k)));
+  const missing = keyPoints.filter((k) => !norm(understood).includes(norm(k)));
   if (missing.length === 0) {
-    return { verdict: "ALIGNED", reasons: [`변경 핵심(${keyPoints.join(", ")})을 모두 언급했습니다.`], missingPoints: [], engine: "fixture-rule", checkedAt: at };
+    return { verdict: "ALIGNED", reasons: [`이해 내용에서 변경 핵심 단어(${keyPoints.map((k) => `"${k}"`).join(", ")})를 모두 찾았습니다.`], missingPoints: [], engine: "fixture-rule", checkedAt: at };
   }
-  return { verdict: "POSSIBLE_MISUNDERSTANDING", reasons: [`이해 내용에 변경 핵심 일부가 없습니다: ${missing.join(", ")}`], missingPoints: missing, engine: "fixture-rule", checkedAt: at };
+  return { verdict: "POSSIBLE_MISUNDERSTANDING", reasons: [`이해 내용에서 ${missing.map((k) => `"${k}"`).join(", ")}를 찾지 못했습니다.`], missingPoints: missing, engine: "fixture-rule", checkedAt: at };
 }

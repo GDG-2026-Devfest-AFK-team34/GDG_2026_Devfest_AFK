@@ -60,10 +60,13 @@ export function HandshakeCard({ r, onResolve, busy, readOnly }: {
         <div className="mt-3 rounded-lg border border-cg-border bg-slate-50 p-2">
           <p className="flex flex-wrap items-center gap-2 text-xs">
             <Badge tone={al.tone}>{al.label}</Badge>
-            <span className="text-cg-muted">참고용 판단 · {hs.alignment.engine === "fixture-rule" ? "fixture 규칙, 실제 AI 아님" : hs.alignment.engine} · 정확성 증명 아님</span>
+            <span className="text-cg-muted">{hs.alignment.engine === "fixture-rule" ? "키워드 대조 · 의미 검증 전 (규칙 기반, 실제 AI 아님)" : `AI 참고 판단 · ${hs.alignment.engine}`} · 정확성 증명 아님</span>
           </p>
           {hs.alignment.reasons.map((x) => <p key={x} className="mt-1 text-xs">{x}</p>)}
         </div>
+      )}
+      {hs.alignment && hs.alignment.missingPoints.length > 0 && (
+        <p className="mt-1 text-xs">찾지 못한 핵심 단어: {hs.alignment.missingPoints.map((k) => <mark key={k} className="mx-0.5 rounded bg-cg-danger-soft px-1 font-semibold text-cg-danger">{k}</mark>)}</p>
       )}
       {hs.humanResolution && (
         <p className="mt-2 text-xs text-cg-success">사람의 답변 ({formatTime(hs.humanResolution.resolvedAt)}): {hs.humanResolution.note}</p>
@@ -76,7 +79,7 @@ export function HandshakeCard({ r, onResolve, busy, readOnly }: {
               className="min-h-11 flex-1 rounded-lg border border-cg-border bg-white px-3" />
             <Button variant="primary" disabled={!note.trim()} busy={busy} onClick={() => onResolve(note.trim())}>답변 기록</Button>
           </div>
-          <p className="text-xs text-cg-muted">답변은 기록만 남깁니다. 담당자 확인이나 활성화를 자동으로 수행하지 않습니다.</p>
+          <p className="text-xs text-cg-muted">답변은 기록만 남깁니다. 에이전트가 답변을 반영해 다시 제출해야 하며, 담당자 확인·활성화를 대신하지 않습니다.</p>
         </div>
       )}
     </div>

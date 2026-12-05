@@ -1,5 +1,5 @@
-import Landing from "@/features/commonground/landing/Landing";
+import CommonGroundWorkspace from "@/components/CommonGroundWorkspace";
 
 export default function HomePage() {
-  return <Landing />;
+  return <CommonGroundWorkspace />;
 }

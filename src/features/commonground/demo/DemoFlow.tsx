@@ -4,7 +4,6 @@ import Link from "next/link";
 import { CheckCircle2, Play, Send, Sparkles } from "lucide-react";
 import { AgentImpactMap } from "@/components/cg/AgentImpactMap";
 import { ChangeEditor } from "@/components/cg/ChangeEditor";
-import { ContextDrift } from "@/components/cg/ContextDrift";
 import { IntentDiffView } from "@/components/cg/IntentDiff";
 import { DataSourceBanner } from "@/components/cg/DataSourceBanner";
 import { ImpactList } from "@/components/cg/ImpactList";
@@ -16,6 +15,7 @@ import { useElapsed } from "../hooks";
 import { INTENT_TYPE_LABEL, intentType, isRequirement, parseIntentText } from "../intent";
 import { formatTime, RECIPIENT_STATUS, shortId } from "../labels";
 import { SCENARIOS } from "../fixtures/scenarios";
+import { DemoAgentsStep } from "./DemoAgentsStep";
 import { useDemoFlow } from "./useDemoFlow";
 
 const STEPS = ["예시 불러오기", "변경 영향 분석", "검토 후 승인"];
@@ -161,11 +161,7 @@ export default function DemoFlow() {
                     </li>
                   ))}
                 </ul>
-                <div>
-                  <h3 className="mb-2 font-semibold text-cg-navy">영향받는 에이전트의 컨텍스트 상태</h3>
-                  <ContextDrift snapshot={f.snapshot} intentId={f.contract?.id} compact />
-                  <p className="mt-1 text-xs text-cg-muted">승인된 새 버전을 아직 확인하지 않은 에이전트는 STALE 또는 UNKNOWN입니다. 에이전트가 MCP(respond_to_change)로 버전을 확인하고 이해 내용을 제출해야 SYNCED가 됩니다.</p>
-                </div>
+                <p className="text-xs text-cg-muted">승인된 새 버전을 아직 확인하지 않은 에이전트는 STALE 또는 UNKNOWN으로 표시됩니다. 아래 4단계에서 이어집니다.</p>
                 <Link href={`/projects/${f.approved.change.projectId}/changes/${f.approved.change.id}`} className="inline-flex min-h-11 items-center rounded-lg border border-cg-teal px-4 text-sm font-semibold text-cg-teal hover:bg-cg-teal-soft" data-testid="demo-open-change">
                   변경 상세에서 확인·이해 내용·보고·사람 확인 이어가기 →
                 </Link>
@@ -173,6 +169,9 @@ export default function DemoFlow() {
             )}
           </Card>
         )}
+
+        {/* 단계 4 (심사 3단계 이후 선택) */}
+        {f.approved && <DemoAgentsStep client={f.client} projectId={f.approved.change.projectId} changeId={f.approved.change.id} />}
       </main>
     </div>
   );

@@ -45,18 +45,22 @@ export function simulateHandshake(p: FixtureProject, recipientId: string): Recip
   const preset = taskId ? scenario?.handshakes?.[taskId] : undefined;
   const analysis = p.analyses.find((a) => a.id === c.latestAnalysisId);
   const finding = analysis?.findings.find((f) => f.taskId === taskId);
-  const understood = preset?.understood ?? `${c.reason} — 이 변경을 반영해야 한다고 이해했습니다 (예시).`;
-  const planned = preset?.planned ?? finding?.suggestedActions ?? [];
+  // 사람이 답한 뒤 다시 제출하는 경우: 답변을 반영한 수정 이해 내용 (예시)
+  const prev = r.handshake;
+  const revised = !!prev?.humanResolution;
+  const statement = isRequirement(c.proposedBody) ? c.proposedBody.statement : c.reason;
+  const understood = revised ? `${statement} 사람의 답변(${prev!.humanResolution!.note})을 반영해 이해를 수정했습니다.` : preset?.understood ?? `${c.reason} — 이 변경을 반영해야 한다고 이해했습니다 (예시).`;
+  const planned = revised ? [...(finding?.suggestedActions ?? prev!.plannedChanges)] : preset?.planned ?? finding?.suggestedActions ?? [];
   const hs: HandshakeDTO = {
     id: newId("hs"), changeId: c.id, recipientId: r.id, agentId: r.agentId, targetVersion: targetVersion(p, r),
-    understoodIntent: understood, affectedTasks: r.taskIds, plannedChanges: planned, concerns: preset?.concerns ?? [],
-    responseStatus: preset?.status ?? "ACCEPTED", submittedAt: now(), source: "browser_simulated",
-    alignment: checkAlignment(keyPoints(p, r), understood, planned), humanResolution: null,
+    understoodIntent: understood, affectedTasks: r.taskIds, plannedChanges: planned, concerns: revised ? [] : preset?.concerns ?? [],
+    responseStatus: revised ? "ACCEPTED" : preset?.status ?? "ACCEPTED", submittedAt: now(), source: "browser_simulated",
+    alignment: checkAlignment(keyPoints(p, r), understood), humanResolution: null,
   };
   Object.assign(r, { handshake: hs, revision: r.revision + 1 });
   const agent = p.snapshot.agents.find((a) => a.id === r.agentId);
   if (agent) agent.lastExplicitActivityAt = now();
-  addEvent(p, { actor: agent?.displayName ?? r.agentId, action: "예시 응답 재현 · 이해 내용과 적용 계획 제출", target: r.id, result: `${hs.responseStatus} · 참고 판정 ${hs.alignment?.verdict}`, simulated: true });
+  addEvent(p, { actor: agent?.displayName ?? r.agentId, action: revised ? "예시 응답 재현 · 답변 반영해 이해 내용 다시 제출" : "예시 응답 재현 · 이해 내용과 적용 계획 제출", target: r.id, result: `${hs.responseStatus} · 참고 판정 ${hs.alignment?.verdict}`, simulated: true });
   return r;
 }
 

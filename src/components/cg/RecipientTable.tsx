@@ -92,9 +92,9 @@ function Row({ r, agents, tasks, actions, readOnly, busyId, setBusy }: {
                 <Button busy={busyId === r.id} onClick={() => run(() => (sim.action === "report" ? actions.simulateReport!(r) : actions.simulateRespond!(r, sim.action as RespondAction)))}>
                   <FlaskConical className="h-4 w-4" aria-hidden />예시 응답 재현 · {sim.label}
                 </Button>
-                {!r.handshake && r.status !== "pending" && actions.simulateHandshake && (
+                {(!r.handshake || (r.handshake.humanResolution && r.handshake.responseStatus !== "ACCEPTED") || (r.handshake.humanResolution && r.handshake.alignment?.verdict !== "ALIGNED")) && r.status !== "pending" && actions.simulateHandshake && (
                   <Button busy={busyId === r.id} onClick={() => run(() => actions.simulateHandshake!(r))} data-testid="sim-handshake">
-                    <FlaskConical className="h-4 w-4" aria-hidden />예시 응답 재현 · 이해 내용 제출
+                    <FlaskConical className="h-4 w-4" aria-hidden />예시 응답 재현 · {r.handshake ? "답변 반영해 다시 제출" : "이해 내용 제출"}
                   </Button>
                 )}
                 {r.status === "in_progress" && (
