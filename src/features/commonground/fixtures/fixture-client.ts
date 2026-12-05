@@ -10,6 +10,7 @@ import { analyzeFixture, fixtureHash } from "./fixture-analysis";
 import { needsHuman, recordAck, resolveHandshake, simulateHandshake, targetVersion } from "./fixture-handshake";
 import { analyzeRequirement } from "./fixture-requirement";
 import { buildBrief } from "./fixture-brief";
+import { assessImportance } from "./fixture-importance";
 import { SCENARIOS } from "./scenarios";
 import { addEvent, changeOf, createProject, findByChange, findByRecipient, getProject, mutate, newId, now, recipientOf, type FixtureProject } from "./fixture-store";
 
@@ -110,7 +111,8 @@ export const fixtureClient: CommonGroundClient = {
         : analyzeFixture(c.contractId, base.body as never, c.proposedBody as never, p.snapshot.tasks);
       const id = newId("analysis");
       const decisionBrief = buildBrief(c.contractId, c.title, c.proposedBody, result, p.snapshot.tasks);
-      p.analyses.push({ id, changeId, state: "succeeded", proposalRevision: c.proposalRevision, engine: "fixture-rule", error: null, startedAt: now(), finishedAt: now(), decisionBrief, ...result });
+      const importance = assessImportance(contract, base.body, c.proposedBody, result, p.snapshot.tasks);
+      p.analyses.push({ id, changeId, state: "succeeded", proposalRevision: c.proposalRevision, engine: "fixture-rule", error: null, startedAt: now(), finishedAt: now(), decisionBrief, importance, ...result });
       Object.assign(c, { status: "analyzed", revision: c.revision + 1, latestAnalysisId: id });
       addEvent(p, { actor: "분석", action: "영향 분석 완료", target: c.id, result: result.summary, simulated: true });
       return detail(p, changeId);
@@ -158,6 +160,14 @@ export const fixtureClient: CommonGroundClient = {
   },
   async setApprovalPolicy(projectId, policy) {
     mutate(project(projectId), (p) => { p.snapshot.project.approvalPolicy = policy; });
+  },
+  async setIntentImportance(projectId, intentId, importance) {
+    mutate(project(projectId), (p) => {
+      const c = p.snapshot.contracts.find((x) => x.id === intentId);
+      if (!c) throw notFound("의도");
+      c.importance = importance;
+      addEvent(p, { actor: "owner", action: "의도 중요도 변경", target: intentId, result: importance === "CORE" ? "핵심 (사람 승인)" : "일반 (자동 진행)", simulated: false });
+    });
   },
   async activate(changeId, expectedRevision, by) {
     return mutate(byChange(changeId), (p) => {

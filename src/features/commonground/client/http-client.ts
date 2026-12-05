@@ -76,6 +76,8 @@ export const httpClient: CommonGroundClient = {
     call<RecipientDTO>("POST", `/recipients/${encodeURIComponent(recipientId)}/request-changes`, { expectedRevision, reason }),
   // 백엔드 미정 엔드포인트 (HANDOFF.md 참고). 자동 정책 실행은 서버가 담당한다.
   setApprovalPolicy: (projectId, approvalPolicy) => call<void>("PATCH", `/projects/${encodeURIComponent(projectId)}/settings`, { approvalPolicy }),
+  /** 가정한 엔드포인트: PATCH /intents/:id {importance} (owner 전용, 백엔드 확정 필요) */
+  setIntentImportance: (_projectId, intentId, importance) => call<void>("PATCH", `/intents/${encodeURIComponent(intentId)}`, { importance }),
   resolveHandshake: (recipientId, expectedRevision, note) =>
     call<RecipientDTO>("POST", `/recipients/${encodeURIComponent(recipientId)}/handshake/resolve`, { expectedRevision, note }),
 };

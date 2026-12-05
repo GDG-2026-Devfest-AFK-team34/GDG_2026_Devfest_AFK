@@ -122,6 +122,20 @@ export interface DecisionBrief {
   engine: string;
 }
 
+/**
+ * 이 변경에 실제로 적용하는 중요도와 그 이유.
+ * level = 등록된 중요도(base)에서 출발해 규칙으로 올라갈 수만 있다 (CORE → MINOR로 낮추는 건 사람만).
+ */
+export interface ImportanceAssessment {
+  level: IntentImportance;
+  base: IntentImportance;
+  /** 화면에 그대로 보여 줄 판단 이유 */
+  reasons: string[];
+  /** 규칙으로 MINOR → CORE가 됐으면 true */
+  escalated: boolean;
+  engine: string;
+}
+
 export interface AnalysisDTO {
   id: string;
   changeId: string;
@@ -135,6 +149,8 @@ export interface AnalysisDTO {
   engine: string;
   /** 사람이 결정할 때 보는 요약·예상 결과·위험·미리보기 (없으면 화면에서 분석 결과로만 판단) */
   decisionBrief?: DecisionBrief | null;
+  /** 실제 적용 중요도 판정 (없으면 의도에 등록된 중요도로 본다) */
+  importance?: ImportanceAssessment | null;
   error?: { code: string; message: string } | null;
   startedAt: string;
   finishedAt: string | null;

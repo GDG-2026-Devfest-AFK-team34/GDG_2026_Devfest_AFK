@@ -146,3 +146,29 @@
 - typecheck · eslint · build 통과.
 - QA `tests/e2e-smoke.mjs`(최신 main 41f9bea 기준): **11 PASS / 0 FAIL**.
 - 브라우저: 게시글 삭제(CORE) → 결정 카드에서 멈춤 → 미리보기 전·후 토글(삭제 버튼 3곳→2곳) → 1회 승인 → 4단계 이해 확인 정상. user.read(MINOR) → 사람 개입 없이 자동 승인. 개요 "결정 대기" → 변경 상세 결정 카드 표시.
+
+
+---
+
+# Update 5 — 핵심 판단: ① 등록된 중요도 + ② 규칙 상향
+
+## 규칙 (`fixtures/fixture-importance.ts`, 서버가 같은 규칙을 실행하는 것이 목표)
+- ① 출발점: 의도의 `importance`, 없으면 요구사항 = CORE, API 계약 = MINOR. owner가 의도 화면에서 지정(`setIntentImportance`).
+- ② MINOR여도 하나라도 해당하면 이번 변경은 CORE로 상향:
+  - 바뀐 내용에 권한·보안 / 결제·금액 / 개인정보 관련 단어
+  - 수정 필요(affected) 작업을 가진 에이전트 3곳 이상
+  - 필드 삭제 · 타입 변경 · 필수 항목 변경(깨지는 변경)
+- 규칙은 올리기만 한다. CORE → MINOR는 owner만(의도 중요도 변경). 의도를 찾지 못하면 CORE.
+- 판정 결과 `AnalysisDTO.importance = { level, base, reasons[], escalated, engine }` → 자동 정책은 `level`로 판단, 결정 카드에 "왜 핵심인가" 표시.
+
+## 백엔드에 필요한 것 (추가)
+| 대상 | 내용 |
+|---|---|
+| analyze 응답 | `importance: { level, base, reasons[], escalated, engine }` |
+| `PATCH /intents/:id` 🆕 (owner, 가정) | `{ importance: "CORE" \| "MINOR" }` |
+| 자동 정책 | `importance.level === "CORE"`면 자동 승인 금지 |
+| 데모 세션 | 시나리오 `user-avatar-optional`(선택 필드 추가, 일반 → 자동) 추가 필요 |
+
+## 테스트 (2026-12-05)
+- typecheck · eslint · build 통과, QA `e2e-smoke` 11/11.
+- 브라우저(자동 진행): 게시글 삭제 → 핵심(등록 + 권한 "관리자" + 수정 에이전트 3곳) 멈춤 / avatarUrl 추가 → 일반 → 자동 승인 / name→fullName → 상향(깨지는 변경 + 3곳) 멈춤 / amount 단위 → 상향(금액) 멈춤.

@@ -4,6 +4,7 @@
  *
  * 팀 결정(2026-12-05 오후): 핵심 기획 의도는 사람이 한 번 승인하고, 자잘한 의도는 AI가 알아서 진행.
  *
+ * - 중요도 = ① 등록값(요구사항 CORE / API 계약 MINOR 기본) + ② 규칙 상향(권한·결제·개인정보, 수정 에이전트 3곳 이상, 깨지는 변경)
  * - 분석 성공 → 일반(MINOR) 의도면 영향 대상(연관 미발견 제외)에게 자동 승인·요청 등록.
  *   핵심(CORE) 의도면 멈추고 사람이 결정 카드를 보고 한 번 승인한다 (승인 후 단계는 다시 자동).
  * - 이해 내용 ALIGNED + 수락 + 결과 보고 → 자동 보고 확인
@@ -13,7 +14,7 @@
  * 실제 서비스에서는 서버가 같은 정책을 실행한다 (클라이언트에서 정책을 우회하지 않음).
  */
 import type { CommonGroundClient } from "../client/client";
-import { handshakeNeedsHuman, intentImportance } from "../intent";
+import { effectiveImportance, handshakeNeedsHuman } from "../intent";
 import type { ChangeDetail, ImpactFinding, RecipientDTO, RecipientPlanItem, TaskSnapshot } from "../types";
 
 function autoPlan(findings: ImpactFinding[], tasks: TaskSnapshot[]): RecipientPlanItem[] {
@@ -68,8 +69,10 @@ export function withAutoPolicy(base: CommonGroundClient): CommonGroundClient {
       const analysis = d.analysis;
       return safely(d, async () => {
         const snap = await base.getSnapshot(d.change.projectId);
-        // 핵심 의도는 자동 승인하지 않는다: 사람 승인 1회 (결정 카드)
-        if (intentImportance(snap.contracts.find((c) => c.id === d.change.contractId)) === "CORE") return d;
+        // 실제 적용 중요도가 핵심이면 자동 승인하지 않는다: 사람 승인 1회 (결정 카드)
+        // (등록된 중요도 + 규칙 상향. 판정을 알 수 없으면 등록값, 의도도 없으면 핵심으로 본다)
+        const contract = snap.contracts.find((c) => c.id === d.change.contractId);
+        if (!contract || effectiveImportance(analysis, contract) === "CORE") return d;
         const plan = autoPlan(analysis.findings, snap.tasks);
         if (plan.length === 0) return d; // 영향 대상이 없으면 자동 승인하지 않고 사람에게
         return base.approve({ changeId, analysisId: analysis.id, expectedRevision: d.change.revision, recipientPlan: plan, excludedFindings: [], decidedBy: "auto_policy" });

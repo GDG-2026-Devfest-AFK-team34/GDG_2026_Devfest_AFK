@@ -129,8 +129,24 @@ export const SCENARIOS: Scenario[] = [
     brief: POST_BRIEF,
   },
   {
+    key: "user-avatar-optional",
+    label: "user.read · 선택 필드 avatarUrl 추가 (일반 · 자동)",
+    contractId: "contract-user-read",
+    title: "사용자 프로필 이미지 필드 추가",
+    proposedBody: {
+      ...userRead,
+      responseSchema: {
+        type: "object",
+        properties: { id: { type: "string", format: "uuid" }, name: { type: "string" }, avatarUrl: { type: "string" } },
+        required: ["id", "name"],
+        additionalProperties: false,
+      },
+    },
+    reason: "프로필 이미지를 보여 줄 수 있도록 선택 필드 avatarUrl을 추가한다. 기존 필드는 그대로 둔다.",
+  },
+  {
     key: "user-fullname",
-    label: "user.read · name → fullName",
+    label: "user.read · name → fullName (깨지는 변경 → 핵심 상향)",
     contractId: "contract-user-read",
     title: "사용자 이름 필드 변경",
     proposedBody: {
@@ -146,7 +162,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     key: "order-amount-unit",
-    label: "order.read · amount 단위 원 → 천 원",
+    label: "order.read · amount 단위 원 → 천 원 (금액 → 핵심 상향)",
     contractId: "contract-order-read",
     title: "주문 금액 단위 변경",
     proposedBody: { ...orderRead, description: "amount는 천 원 단위" },

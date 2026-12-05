@@ -16,8 +16,9 @@ export function collectAttention(snapshot: ProjectSnapshot): Item[] {
   const items: Item[] = [];
   // 분석이 끝나 사람 결정을 기다리는 변경 (자동 진행에서는 핵심 의도만 여기 남는다)
   for (const c of snapshot.changes.filter((x) => x.status === "analyzed")) {
-    const core = intentImportance(snapshot.contracts.find((x) => x.id === c.contractId)) === "CORE";
-    items.push({ key: `dc-${c.id}`, who: core ? "핵심 의도" : "변경 제안", what: `${c.title} · 결정 카드를 보고 승인 또는 거절`, tone: "warning", tag: "결정 대기", href: `${base}/changes/${c.id}` });
+    // 자동 진행에서 분석 완료로 남은 변경은 핵심으로 판정된 것 (등록값 또는 규칙 상향)
+    const core = snapshot.project.approvalPolicy === "auto" || intentImportance(snapshot.contracts.find((x) => x.id === c.contractId)) === "CORE";
+    items.push({ key: `dc-${c.id}`, who: core ? "핵심 변경" : "변경 제안", what: `${c.title} · 결정 카드를 보고 승인 또는 거절`, tone: "warning", tag: "결정 대기", href: `${base}/changes/${c.id}` });
   }
   for (const r of snapshot.recipients) {
     const c = snapshot.changes.find((x) => x.id === r.changeId);

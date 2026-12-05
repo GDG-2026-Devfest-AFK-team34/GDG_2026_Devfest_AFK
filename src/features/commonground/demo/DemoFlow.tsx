@@ -13,7 +13,7 @@ import { RecipientPlanEditor } from "@/components/cg/RecipientPlanEditor";
 import { Badge, Button, Card, InlineError } from "@/components/cg/ui";
 import { errorMessage } from "../client";
 import { useElapsed } from "../hooks";
-import { IMPORTANCE_LABEL, INTENT_TYPE_LABEL, intentImportance, intentType, isRequirement, parseIntentText } from "../intent";
+import { IMPORTANCE_LABEL, INTENT_TYPE_LABEL, effectiveImportance, intentImportance, intentType, isRequirement, parseIntentText } from "../intent";
 import { formatTime, RECIPIENT_STATUS, shortId } from "../labels";
 import { SCENARIOS } from "../fixtures/scenarios";
 import { DemoAgentsStep } from "./DemoAgentsStep";
@@ -46,7 +46,8 @@ export default function DemoFlow() {
   const parsedOk = !!parseIntentText(f.activeVersion?.body ?? null, f.proposedText).value;
   const req = isRequirement(f.activeVersion?.body);
   const recipients = f.approved?.recipients ?? [];
-  const importance = intentImportance(f.contract);
+  const registered = intentImportance(f.contract);
+  const importance = effectiveImportance(f.analysis, f.contract);
   const agentName = (id: string) => f.snapshot?.agents.find((a) => a.id === id)?.displayName ?? id;
 
   return (
@@ -89,7 +90,7 @@ export default function DemoFlow() {
             {err && f.error?.step === "load" && <div className="mt-3"><InlineError title={err.title} detail={err.detail} onRetry={f.loadExample} /></div>}
           </Card>
         ) : (
-          <Card title={`1. 현재 ${req ? "요구사항" : "계약"}과 변경안`} actions={<span className="flex gap-1"><Badge tone={req ? "navy" : "neutral"}>{INTENT_TYPE_LABEL[intentType(f.contract)]}</Badge><Badge tone={importance === "CORE" ? "warning" : "teal"}>{IMPORTANCE_LABEL[importance].label}</Badge><Badge tone="success">예시 불러옴</Badge></span>}>
+          <Card title={`1. 현재 ${req ? "요구사항" : "계약"}과 변경안`} actions={<span className="flex gap-1"><Badge tone={req ? "navy" : "neutral"}>{INTENT_TYPE_LABEL[intentType(f.contract)]}</Badge><Badge tone={registered === "CORE" ? "warning" : "teal"}>등록 · {IMPORTANCE_LABEL[registered].label}</Badge><Badge tone="success">예시 불러옴</Badge></span>}>
             <ChangeEditor baseBody={f.activeVersion?.body ?? null} currentText={f.currentText} currentVersion={f.activeVersion?.version ?? 1} proposedText={f.proposedText} reason={f.reason}
               onProposedChange={f.setProposedText} onReasonChange={f.setReason} disabled={!!f.approved || f.busy !== null} />
             <details className="mt-3 text-sm">
@@ -135,9 +136,9 @@ export default function DemoFlow() {
           <Card title="3. 검토 후 승인">
             {!f.approved ? (
               <div className="space-y-3">
-                {f.analysis.decisionBrief && !f.stale && <DecisionBriefCard brief={f.analysis.decisionBrief} importance={importance} />}
+                {f.analysis.decisionBrief && !f.stale && <DecisionBriefCard brief={f.analysis.decisionBrief} importance={importance} assessment={f.analysis.importance} />}
                 {f.policy === "auto" && importance === "CORE" && (
-                  <p className="rounded-lg border border-cg-warning/40 bg-cg-warning-soft p-3 text-sm text-cg-warning">핵심 의도라 자동 진행이 여기서 멈췄습니다. 위 결정 카드를 보고 한 번만 승인하면, 이후 확인·보고·활성화는 자동으로 진행되고 문제가 있을 때만 다시 묻습니다.</p>
+                  <p className="rounded-lg border border-cg-warning/40 bg-cg-warning-soft p-3 text-sm text-cg-warning">{f.analysis.importance?.escalated ? "일반 의도지만 규칙에 걸려 핵심으로 올라갔기 때문에" : "핵심 의도라"} 자동 진행이 여기서 멈췄습니다. 위 결정 카드를 보고 한 번만 승인하면, 이후 확인·보고·활성화는 자동으로 진행되고 문제가 있을 때만 다시 묻습니다.</p>
                 )}
                 <details className="text-sm"><summary className="cursor-pointer font-semibold text-cg-navy">받는 대상 세부 조정 (선택)</summary><div className="mt-2">
                 <RecipientPlanEditor rows={f.planRows} onChange={f.setPlanRows} findings={f.analysis.findings} tasks={f.snapshot.tasks} agents={f.snapshot.agents} disabled={f.busy !== null} />

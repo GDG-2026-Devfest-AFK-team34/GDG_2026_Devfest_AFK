@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Check, Eye, ListChecks, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Check, Eye, ListChecks, Scale, Sparkles, X } from "lucide-react";
 import { IMPORTANCE_LABEL } from "@/features/commonground/intent";
-import type { DecisionBrief, IntentImportance, PermissionPreview } from "@/features/commonground/types";
+import type { DecisionBrief, ImportanceAssessment, IntentImportance, PermissionPreview } from "@/features/commonground/types";
 import { Badge } from "./ui";
 
 const ENGINE_LABEL: Record<string, string> = {
@@ -15,16 +15,18 @@ const ENGINE_LABEL: Record<string, string> = {
  * 결정 카드 — 사람이 핵심 의도 변경을 승인할 때 한 화면에서 판단하도록 요약·예상 결과·위험·미리보기를 모은다.
  * 승인 요청이 여러 번 쌓이면 읽지 않고 수락하게 되므로, 사람 개입은 이 카드 한 번으로 끝내는 것이 목표다.
  */
-export function DecisionBriefCard({ brief, importance }: { brief: DecisionBrief; importance: IntentImportance }) {
+export function DecisionBriefCard({ brief, importance, assessment }: { brief: DecisionBrief; importance: IntentImportance; assessment?: ImportanceAssessment | null }) {
   const imp = IMPORTANCE_LABEL[importance];
   return (
     <section className="rounded-xl border-2 border-cg-teal/40 bg-white p-4 shadow-sm" data-testid="decision-brief" aria-label="결정 카드">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={importance === "CORE" ? "warning" : "teal"}>{imp.label}</Badge>
+        {assessment?.escalated && <Badge tone="danger">규칙으로 핵심 상향</Badge>}
         <Badge tone="neutral"><Sparkles className="h-3 w-3" aria-hidden />{ENGINE_LABEL[brief.engine] ?? `AI 요약 · ${brief.engine}`}</Badge>
       </div>
       <p className="mt-3 text-lg font-bold leading-snug text-cg-navy">{brief.headline}</p>
       {importance === "CORE" && <p className="mt-1 text-xs text-cg-muted">{imp.hint}</p>}
+      {assessment && <ImportanceReasons assessment={assessment} />}
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <div>
@@ -43,6 +45,20 @@ export function DecisionBriefCard({ brief, importance }: { brief: DecisionBrief;
 
       {brief.preview && <ChangePreview preview={brief.preview} />}
     </section>
+  );
+}
+
+/** 왜 핵심(또는 일반)인지: ① 등록된 중요도 + ② 규칙 상향 결과를 그대로 보여 준다 */
+export function ImportanceReasons({ assessment }: { assessment: ImportanceAssessment }) {
+  return (
+    <div className="mt-3 rounded-lg border border-cg-border bg-slate-50 p-3 text-sm" data-testid="importance-reasons">
+      <p className="flex items-center gap-1 font-semibold text-cg-navy">
+        <Scale className="h-4 w-4" aria-hidden />왜 {assessment.level === "CORE" ? "핵심" : "일반"}인가
+        <span className="text-xs font-normal text-cg-muted">· {assessment.engine === "fixture-rule" ? "규칙 판정 · 실제 AI 아님" : assessment.engine}</span>
+      </p>
+      <ul className="mt-1 list-disc space-y-0.5 pl-5">{assessment.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+      <p className="mt-1 text-xs text-cg-muted">규칙은 중요도를 올리기만 합니다. 핵심을 일반으로 낮추는 것은 owner가 의도 화면에서만 할 수 있습니다.</p>
+    </div>
   );
 }
 

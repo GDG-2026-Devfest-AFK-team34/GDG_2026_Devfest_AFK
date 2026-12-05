@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { ContextDrift } from "@/components/cg/ContextDrift";
 import { IntentDiffView } from "@/components/cg/IntentDiff";
-import { Badge, Card } from "@/components/cg/ui";
+import { Badge, Card, InlineError } from "@/components/cg/ui";
+import { errorMessage, getClient } from "../client";
 import { structuralDiff } from "../fixtures/fixture-analysis";
 import { IMPORTANCE_LABEL, INTENT_TYPE_LABEL, intentImportance, intentType, isRequirement } from "../intent";
 import { CHANGE_STATUS, formatDateTime } from "../labels";
-import type { IntentBody } from "../types";
+import type { ContractView, IntentBody, IntentImportance } from "../types";
 import { useProject } from "./ProjectContext";
 
 function Body({ body }: { body: IntentBody }) {
@@ -15,9 +16,38 @@ function Body({ body }: { body: IntentBody }) {
   return <pre className="max-h-80 overflow-auto rounded-lg border border-cg-border bg-slate-50 p-3 text-[12.5px]">{JSON.stringify(body, null, 2)}</pre>;
 }
 
+/** owner가 의도에 등록된 중요도를 지정한다. 규칙은 올리기만 하므로, 낮추는 것은 이 화면에서 사람만 한다 */
+function ImportanceControl({ projectId, intent, onChanged }: { projectId: string; intent: ContractView; onChanged: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  const current = intentImportance(intent);
+  const set = async (v: IntentImportance) => {
+    if (v === current) return;
+    setBusy(true); setErr(null);
+    try { await getClient().setIntentImportance(projectId, intent.id, v); await onChanged(); } catch (e) { setErr(e); } finally { setBusy(false); }
+  };
+  return (
+    <Card title="중요도 (owner 지정)">
+      <div role="radiogroup" aria-label="의도 중요도" className="flex flex-wrap gap-2">
+        {(["CORE", "MINOR"] as const).map((v) => (
+          <button key={v} type="button" role="radio" aria-checked={current === v} disabled={busy} onClick={() => set(v)} data-testid={`importance-${v}`}
+            className={`min-h-11 rounded-lg border px-3 py-1 text-left text-sm ${current === v ? (v === "CORE" ? "border-cg-warning bg-cg-warning-soft text-cg-warning" : "border-cg-teal bg-cg-teal-soft text-cg-teal") : "border-cg-border bg-white text-cg-muted"}`}>
+            <b>{IMPORTANCE_LABEL[v].label}</b><span className="block text-xs">{IMPORTANCE_LABEL[v].hint}</span>
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-cg-muted">
+        {intent.importance ? "owner가 지정한 값입니다." : `지정하지 않아 기본값(${intentType(intent) === "REQUIREMENT" ? "요구사항 → 핵심" : "API 계약 → 일반"})을 씁니다.`}
+        {" "}일반으로 지정해도 권한·보안·결제·개인정보 관련 변경, 수정이 필요한 에이전트 3곳 이상, 기존 코드가 깨지는 변경은 자동으로 핵심으로 올라갑니다.
+      </p>
+      {err ? <div className="mt-2"><InlineError title={errorMessage(err).title} detail={errorMessage(err).detail} /></div> : null}
+    </Card>
+  );
+}
+
 /** Intent Registry — 요구사항·기술 결정·API 계약과 버전 이력 (Product Direction Update §7) */
 export default function ContractsPage() {
-  const { snapshot } = useProject();
+  const { snapshot, refresh } = useProject();
   const [selected, setSelected] = useState(snapshot.contracts[0]?.id ?? "");
   const intent = snapshot.contracts.find((c) => c.id === selected) ?? snapshot.contracts[0];
   if (!intent) return <Card title="개발 의도">등록된 의도가 없습니다.</Card>;
@@ -39,6 +69,7 @@ export default function ContractsPage() {
           </button>
         ))}
       </div>
+      <ImportanceControl projectId={snapshot.project.id} intent={intent} onChanged={refresh} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={<span>적용 중 버전 <Badge tone="success">v{active.version}</Badge></span>}>
           <Body body={active.body} />

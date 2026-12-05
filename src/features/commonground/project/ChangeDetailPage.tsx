@@ -13,7 +13,7 @@ import { RecipientTable, type RecipientActions } from "@/components/cg/Recipient
 import { Badge, Button, Card, InlineError, LoadingBlock } from "@/components/cg/ui";
 import { errorMessage, getClient } from "../client";
 import { useResource } from "../hooks";
-import { IMPORTANCE_LABEL, intentImportance } from "../intent";
+import { IMPORTANCE_LABEL, effectiveImportance } from "../intent";
 import { ANALYSIS_STATE, CHANGE_STATUS, shortId } from "../labels";
 import type { ActivationReadiness } from "../types";
 import { useProject } from "./ProjectContext";
@@ -94,7 +94,7 @@ export default function ChangeDetailPage({ changeId }: { changeId: string }) {
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
           <Badge tone={CHANGE_STATUS[change.status].tone}>{CHANGE_STATUS[change.status].label}</Badge>
           <span className="cg-mono">{contract?.key}</span>
-          {contract && <Badge tone={intentImportance(contract) === "CORE" ? "warning" : "teal"}>{IMPORTANCE_LABEL[intentImportance(contract)].label}</Badge>}
+          {contract && <Badge tone={effectiveImportance(analysis, contract) === "CORE" ? "warning" : "teal"}>{IMPORTANCE_LABEL[effectiveImportance(analysis, contract)].label}</Badge>}
           <span>기준 <b>v{base?.version}</b>{contract?.activeVersionId === base?.id && <Badge tone="success" className="ml-1">적용 중</Badge>}</span>
           <span>→ {approvedV ? <>승인된 후보 <b>v{approvedV.version}</b>{isActive && <Badge tone="success" className="ml-1">적용 중</Badge>}</> : "제안 초안"}</span>
           {analysis && <Badge tone={ANALYSIS_STATE[stale ? "stale" : analysis.state].tone}>{ANALYSIS_STATE[stale ? "stale" : analysis.state].label}</Badge>}
@@ -105,7 +105,7 @@ export default function ChangeDetailPage({ changeId }: { changeId: string }) {
       {actionError ? <InlineError title={errorMessage(actionError).title} detail={errorMessage(actionError).detail} onRetry={refresh} retryLabel="상태 새로고침" /> : null}
 
       {analysis?.state === "succeeded" && !stale && analysis.decisionBrief && (
-        <DecisionBriefCard brief={analysis.decisionBrief} importance={intentImportance(contract)} />
+        <DecisionBriefCard brief={analysis.decisionBrief} importance={effectiveImportance(analysis, contract)} assessment={analysis.importance} />
       )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">

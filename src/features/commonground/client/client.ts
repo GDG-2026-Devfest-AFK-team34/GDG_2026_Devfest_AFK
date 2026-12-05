@@ -5,6 +5,7 @@ import type {
   ChangeDetail,
   ChangeDTO,
   IntentBody,
+  IntentImportance,
   ExcludedFinding,
   ProjectSnapshot,
   RecipientDTO,
@@ -63,6 +64,8 @@ export interface CommonGroundClient {
   activate(changeId: string, expectedRevision: number, by?: DecidedBy): Promise<ChangeDetail>;
   /** 프로젝트 진행 방식 (사람 승인 / 자동 진행) */
   setApprovalPolicy(projectId: string, policy: ApprovalPolicy): Promise<void>;
+  /** owner 전용: 의도에 등록된 중요도 지정. 낮추는(CORE → MINOR) 것은 사람만 할 수 있다 */
+  setIntentImportance(projectId: string, intentId: string, importance: IntentImportance): Promise<void>;
   getActivationReadiness(changeId: string): Promise<ActivationReadiness>;
   confirm(recipientId: string, expectedRevision: number, reportHash: string, note: string, by?: DecidedBy): Promise<RecipientDTO>;
   requestChanges(recipientId: string, expectedRevision: number, reason: string): Promise<RecipientDTO>;
