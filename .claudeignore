@@ -1,0 +1,8 @@
+node_modules/
+.next/
+package-lock.json
+*.tsbuildinfo
+.workflow-runtime/
+playwright-report/
+test-results/
+public/*.svg
