@@ -89,8 +89,21 @@ or a project `.mcp.json`:
 }
 ```
 
+**Cursor** (`.cursor/mcp.json`, format from Cursor's MCP documentation; not connected in this branch):
+
+```json
+{
+  "mcpServers": {
+    "commonground": {
+      "url": "https://YOUR-DEPLOYMENT/api/mcp",
+      "headers": { "Authorization": "Bearer your-agent-token" }
+    }
+  }
+}
+```
+
 **Any other client** that supports remote HTTP MCP servers: URL `…/api/mcp`, one static header
-`Authorization: Bearer <token>`. Clients other than Claude Code are untested in this branch.
+`Authorization: Bearer <token>`. Only Claude Code has actually been connected (see Verification).
 
 **Raw JSON-RPC**
 
@@ -134,6 +147,22 @@ migration: propose, analyze (injected analyzer double), owner approval, inbox, v
 acknowledgement with handshake, clarification and owner answer, start, report with evidence, and
 checks that reported is not confirmed, that an agent cannot approve, confirm, impersonate another
 agent, or reach another project.
+
+### Connection test with real clients (2026-12-05 16:50 KST)
+
+Two separate Claude Code CLI processes (`claude -p --mcp-config <file> --strict-mcp-config`), each with
+its own agent token, against `next start` with `DATABASE_URL` pointing at Postgres 17:
+
+1. Client B (Backend agent): `get_context`, then `propose_change` with the requirement change
+   "Only authors and administrators can delete posts." Answer: `PROPOSED <change id> draft`.
+2. Client A (Frontend agent, different process and credential): `get_context`, `get_updates`,
+   `get_change`, `get_inbox`. Answer: `SEEN <same change id> proposer=<Backend agent id> status=draft
+   drift=UNKNOWN inbox=0`.
+3. The `cg.changes` row has `proposer_agent_id` equal to the Backend agent and `status = draft`.
+
+Not exercised with real clients: approval, inbox delivery, acknowledgement and report. They need a
+successful analysis, and no analyzer is connected. That path is covered by `tests/mcp-durable.test.ts`
+with an injected analyzer double.
 
 ## Limitations
 
