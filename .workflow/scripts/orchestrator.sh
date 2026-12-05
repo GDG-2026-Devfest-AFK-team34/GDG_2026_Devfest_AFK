@@ -158,6 +158,7 @@ while true; do
     echo "[$(date +%H:%M:%S)] [orchestrator] 🚦 Running 3-stage integration gate..."
     GATE_OUT=""
     if GATE_OUT="$(run_integration_gate 2>&1)"; then
+      git pull --rebase --autostash origin main 2>&1 | tee -a "$LOG_FILE" || true
       if git push origin main 2>&1 | tee -a "$LOG_FILE"; then
         SHA="$(git rev-parse --short HEAD)"
         echo "[$(date '+%Y-%m-%d %H:%M:%S KST')] PUSHED main @ ${SHA}" >> "$DEPLOY_LOG"
@@ -166,7 +167,8 @@ while true; do
     else
       if repair_integration "$GATE_OUT"; then
         "$MAIN_REPO/.workflow/scripts/gen-context-map.sh" || true
-        if git push origin main 2>&1 | tee -a "$LOG_FILE"; then
+        git pull --rebase --autostash origin main 2>&1 | tee -a "$LOG_FILE" || true
+      if git push origin main 2>&1 | tee -a "$LOG_FILE"; then
           SHA="$(git rev-parse --short HEAD)"
           echo "[$(date '+%Y-%m-%d %H:%M:%S KST')] PUSHED (repaired) main @ ${SHA}" >> "$DEPLOY_LOG"
           echo "[$(date +%H:%M:%S)] [orchestrator] 🚀 Repaired & PUSHED origin/main @ ${SHA}!"

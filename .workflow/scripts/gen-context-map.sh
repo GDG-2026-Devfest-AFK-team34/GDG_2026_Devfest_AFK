@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -eu
 export TZ="Asia/Seoul"
 MAIN_REPO="/home/pj/dev/GDG_2026_Devfest_AFK"
 OUT="${MAIN_REPO}/.workflow-runtime/context-map.txt"
@@ -10,6 +10,6 @@ cd "$MAIN_REPO"
     | sort \
     | xargs -r wc -l \
     | sed '$d' \
-    | head -n 85
+    | head -n 95 || true
 } > "$OUT.tmp"
 mv -f "$OUT.tmp" "$OUT"
