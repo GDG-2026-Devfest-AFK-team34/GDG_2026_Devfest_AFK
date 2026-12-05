@@ -48,7 +48,7 @@ import json, sys
 d = json.load(open(sys.argv[1]))
 q, dn, fl = sys.argv[2], sys.argv[3], sys.argv[4]
 prov, mdl, eff = d.get("provider","?"), d.get("model","?"), d.get("effort","?")
-print(f"  [{d[\"role\"]:10s}] {d[\"state\"]:7s} | {prov}:{mdl}/{eff:6s} | Q:{q} D:{dn} F:{fl} | {d[\"commit\"]} {d[\"task\"][:24]}")
+role, st, cm, tk = d.get("role","?"), d.get("state","?"), d.get("commit","?"), d.get("task","")[:24]; print(f"  [{role:10s}] {st:7s} | {prov}:{mdl}/{eff:6s} | Q:{q} D:{dn} F:{fl} | {cm} {tk}")
 ' "$sf" "$qcnt" "$dcnt" "$fcnt"
     else
       echo "  [$r] initializing..."
