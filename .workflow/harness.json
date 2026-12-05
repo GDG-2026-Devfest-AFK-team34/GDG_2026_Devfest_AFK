@@ -23,20 +23,44 @@
   ],
   "difficulty_profiles": {
     "easy": {
-      "claude": { "model": "haiku", "effort": "low" },
-      "agy":    { "model": "gemini-4-carbon-low", "effort": "low" }
+      "claude": {
+        "model": "haiku",
+        "effort": "low"
+      },
+      "agy": {
+        "model": "gemini-4-carbon-low",
+        "effort": "low"
+      }
     },
     "medium": {
-      "claude": { "model": "sonnet", "effort": "medium" },
-      "agy":    { "model": "gemini-4-carbon-high", "effort": "medium" }
+      "claude": {
+        "model": "sonnet",
+        "effort": "medium"
+      },
+      "agy": {
+        "model": "gemini-4-carbon-high",
+        "effort": "medium"
+      }
     },
     "hard": {
-      "claude": { "model": "opus", "effort": "high" },
-      "agy":    { "model": "gemini-4-neon-high", "effort": "high" }
+      "claude": {
+        "model": "opus",
+        "effort": "high"
+      },
+      "agy": {
+        "model": "gemini-4-neon-high",
+        "effort": "high"
+      }
     },
     "critical": {
-      "claude": { "model": "opus", "effort": "xhigh" },
-      "agy":    { "model": "gemini-4-neon-xhigh", "effort": "xhigh" }
+      "claude": {
+        "model": "opus",
+        "effort": "xhigh"
+      },
+      "agy": {
+        "model": "gemini-4-neon-xhigh",
+        "effort": "xhigh"
+      }
     }
   },
   "roles": {
@@ -59,14 +83,14 @@
       "branch": "agent/qa",
       "default_provider": "claude",
       "default_difficulty": "medium",
-      "owned_regex": "^(fixtures/|tests/|docs/)"
+      "owned_regex": "^(fixtures/|tests/|docs/|scripts/)"
     },
     "backup-agy": {
       "worktree": "/home/pj/dev/GDG_2026_Devfest_AFK-wt-backup",
       "branch": "agent/backup-agy",
       "default_provider": "agy",
       "default_difficulty": "hard",
-      "owned_regex": "^(docs/|tests/|fixtures/|src/)"
+      "owned_regex": "^(docs/|tests/|fixtures/|src/|scripts/)"
     },
     "orchestrator": {
       "worktree": "/home/pj/dev/GDG_2026_Devfest_AFK",
@@ -74,6 +98,13 @@
       "default_provider": "claude",
       "default_difficulty": "hard",
       "owned_regex": ".*"
+    },
+    "github": {
+      "worktree": "/home/pj/dev/GDG_2026_Devfest_AFK-wt-github",
+      "branch": "agent/github",
+      "default_provider": "claude",
+      "default_difficulty": "medium",
+      "owned_regex": "^(docs/|scripts/)"
     }
   }
 }

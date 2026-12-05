@@ -9,7 +9,7 @@ RUNTIME="${MAIN_REPO}/.workflow-runtime"
 LOG_FILE="${RUNTIME}/logs/orchestrator.log"
 DEPLOY_LOG="${RUNTIME}/logs/deployments.log"
 COOLDOWN_FILE="${RUNTIME}/status/claude-cooldown.until"
-ROLES=("engine" "ui" "qa" "backup-agy")
+ROLES=("engine" "ui" "qa" "backup-agy" "github")
 MAX_FIX_RETRIES=3
 
 mkdir -p "${RUNTIME}/status" "${RUNTIME}/logs" "${RUNTIME}/handoffs" "${RUNTIME}/artifacts"

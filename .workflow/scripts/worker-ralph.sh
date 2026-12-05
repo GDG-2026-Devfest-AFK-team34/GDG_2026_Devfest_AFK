@@ -69,7 +69,9 @@ run_verify() {
     return 1
   fi
 
-  if [ "$ROLE" = "qa" ]; then
+  if [ "$ROLE" = "github" ]; then
+    return 0
+  elif [ "$ROLE" = "qa" ]; then
     npm run typecheck >> "$out_file" 2>&1 || { tail -n 45 "$out_file"; return 1; }
     if [ -f "$WT_DIR/tests/e2e-smoke.mjs" ]; then
       node --check "$WT_DIR/tests/e2e-smoke.mjs" >> "$out_file" 2>&1 || { tail -n 45 "$out_file"; return 1; }

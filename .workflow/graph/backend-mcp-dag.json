@@ -1,0 +1,75 @@
+{
+  "graph_id": "cg-backend-mcp",
+  "description": "Team 34 MCP & Backend SDD Delivery DAG (CommonGround_Dev_Pack + 15:01 Intent/Drift/Handshake/AutoPolicy + origin/feat/frontend contract)",
+  "nodes": [
+    {
+      "id": "N0",
+      "title": "Team 34 GitHub Coordination Issue & Branch Audit",
+      "role": "github",
+      "difficulty": "easy",
+      "provider": "claude",
+      "depends_on": [],
+      "merge_required": false,
+      "task_file": ".workflow/graph/tasks/N0-github-kickoff.md"
+    },
+    {
+      "id": "N1",
+      "title": "Domain Types + AuthContext + Project-Scoped Store + SQL Migration (CG-01/02/03)",
+      "role": "engine",
+      "difficulty": "hard",
+      "provider": "claude",
+      "depends_on": [],
+      "merge_required": true,
+      "task_file": ".workflow/graph/tasks/N1-domain-auth-repo.md"
+    },
+    {
+      "id": "N2",
+      "title": "Hybrid Intent/Contract Analysis + Shared Services + /api/v1/* (22 Routes) (CG-05~08,10)",
+      "role": "engine",
+      "difficulty": "hard",
+      "provider": "claude",
+      "depends_on": [
+        "N1"
+      ],
+      "merge_required": true,
+      "task_file": ".workflow/graph/tasks/N2-analysis-services-rest.md"
+    },
+    {
+      "id": "N3",
+      "title": "Stateless MCP Server (12 Agent Tools) + 2-Client Smoke Script (CG-09 · Native AGY)",
+      "role": "backup-agy",
+      "difficulty": "hard",
+      "provider": "agy",
+      "depends_on": [
+        "N2"
+      ],
+      "merge_required": true,
+      "task_file": ".workflow/graph/tasks/N3-mcp-server-smoke.md"
+    },
+    {
+      "id": "N4",
+      "title": "Backend & MCP Verification Suite (U01-U08, I01-I15, 2-Client MCP, Drift/Handshake) (CG-12)",
+      "role": "qa",
+      "difficulty": "medium",
+      "provider": "claude",
+      "depends_on": [
+        "N2",
+        "N3"
+      ],
+      "merge_required": true,
+      "task_file": ".workflow/graph/tasks/N4-backend-mcp-qa.md"
+    },
+    {
+      "id": "N5",
+      "title": "Final GitHub PR (feat/backend-mcp) + Team Integration Handoff Comment",
+      "role": "github",
+      "difficulty": "medium",
+      "provider": "claude",
+      "depends_on": [
+        "N4"
+      ],
+      "merge_required": false,
+      "task_file": ".workflow/graph/tasks/N5-github-final-pr.md"
+    }
+  ]
+}
